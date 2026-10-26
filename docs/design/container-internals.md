@@ -300,7 +300,8 @@ process on stderr when `server.version` isn't a verified release.
    `options.rootFsOverride` still drives which block file is mounted
    (diff a machine's file -- its override still points into
    `plugin-state/`).
-4. `machine inspect` still reports `containerId` + `userSetup`, and the
+4. `machine inspect` still reports `containerId` + `userSetup`
+   (including `home`, which `--home` sets), and the
    machine plugin-state layout (`machines/<name>/rootfs.json`'s
    `source`, `rootfs.ext4`) that `distro migrate` reads and `migrate
    --out` replaces.

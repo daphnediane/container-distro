@@ -7,7 +7,7 @@
 //! `container machine` helpers: listing, inspecting, and running commands in machines.
 
 use super::guest_env::GuestEnv;
-use super::types::{Machine, MachineDetail};
+use super::types::{Machine, MachineDetail, UserSetup};
 use super::{container_cmd, json_output};
 use anyhow::{Context, Result};
 use std::env;
@@ -51,10 +51,7 @@ pub fn machine_workdir(
     {
         return Some(cwd.to_string_lossy().into_owned());
     }
-    detail
-        .user_setup
-        .as_ref()
-        .map(|u| format!("/home/{}", u.username))
+    detail.user_setup.as_ref().map(UserSetup::guest_home)
 }
 
 /// Build `container exec` for an argv-exact command in a machine's
@@ -90,7 +87,7 @@ pub fn machine_exec_command(
             let u = detail.user_setup.as_ref()?;
             cmd.arg("--user").arg(format!("{}:{}", u.uid, u.gid));
             for (k, v) in [
-                ("HOME", format!("/home/{}", u.username)),
+                ("HOME", u.guest_home()),
                 ("USER", u.username.clone()),
                 ("LOGNAME", u.username.clone()),
             ] {
@@ -104,12 +101,7 @@ pub fn machine_exec_command(
     // backing container is running when this path is taken).
     let workdir = match cd {
         Some(d) if d == "~" || d.starts_with("~/") => {
-            let provisioned_home = || {
-                detail
-                    .user_setup
-                    .as_ref()
-                    .map(|u| format!("/home/{}", u.username))
-            };
+            let provisioned_home = || detail.user_setup.as_ref().map(UserSetup::guest_home);
             let h = match user.map(|u| u.split(':').next().unwrap_or(u)) {
                 Some("root") => Some("/root".into()),
                 Some(u) => Some(guest_passwd_home(cid, u).unwrap_or_else(

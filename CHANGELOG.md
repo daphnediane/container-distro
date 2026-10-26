@@ -25,6 +25,14 @@ docs/design/release.md.
   would only add noise to captured output. Flagged by CodeQL's
   `rust/cleartext-logging` rule.
 
+### Fixed
+
+- **Machines created with `container machine create --home` start in
+  that home** — `cm` sessions, `--cd ~`, and the `HOME` passed to a
+  machine command now read the account's home from `machine inspect`'s
+  `userSetup.home` instead of assuming `/home/<user>` (still the
+  fallback for machines whose inspect output predates the option).
+
 ## 0.9.1 -- 2026-10-24
 
 ### Changed
