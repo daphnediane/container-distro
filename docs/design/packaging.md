@@ -173,11 +173,19 @@ quarantined anyway (CLI downloads carry no quarantine xattr).
 `build-pkg.sh` auto-detects the pieces when a Developer ID exists —
 `--sign` makes signing a hard requirement (fails without the
 identities), `--no-sign` forces the `-unsigned` artifact — so no env
-or script changes are needed either way. For the maintainer,
+or script changes are needed either way. A set `NOTARY_PROFILE` opts
+signed builds into notarize+staple; `--notarize` makes notarization a
+hard requirement and implies `--sign`, while `--no-notarize` suppresses
+an ambient `NOTARY_PROFILE`. Notarization requires a signed pkg, so
+combining `--notarize` with `--no-sign` is an error. For the maintainer,
 `scripts/build-pkg-signed.sh` wraps it: it sources the gitignored
 `packaging/signing.local.conf` (see `signing.conf.example`) for the
-identities + profile, and `scripts/upload-release-artifacts.sh`
-uploads the result over the draft release:
+identities + profile, then invokes `build-pkg.sh` with `--notarize`
+before the caller's arguments and `--sign` after them. Since repeated
+paired flags are last-one-wins, `--no-notarize` can produce a signed
+test build while `--no-sign` cannot produce an unsigned one.
+`scripts/upload-release-artifacts.sh` uploads the result over the draft
+release:
 
 | Piece        | Identity                                                     | Tool                                          |
 | ------------ | ------------------------------------------------------------ | --------------------------------------------- |
@@ -225,7 +233,8 @@ treats it like unsigned and the notary service rejects it):
    **Developer ID Application** and **Developer ID Installer** (both
    land in the login keychain; `build-pkg.sh` finds them).
 2. `xcrun notarytool store-credentials <profile> --apple-id …` →
-   `NOTARY_PROFILE=<profile>` opts the build into notarize + staple.
+   `NOTARY_PROFILE=<profile>` opts the build into notarize + staple
+   unless `--no-notarize` is passed.
 
 Both certs are needed for a clean chain: notarization rejects
 unsigned/hardened-runtime-less binaries inside a signed pkg. If CI

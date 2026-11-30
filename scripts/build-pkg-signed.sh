@@ -1,11 +1,12 @@
 #!/bin/sh
 # Maintainer signed+notarized build: sources the gitignored
 # packaging/signing.local.conf (see signing.conf.example) for the cert
-# identities + notary profile, then runs build-pkg.sh --sign. Setting
+# identities + notary profile, then runs build-pkg.sh. Setting
 # GPG_KEY_ID there additionally signs the binstall tarball with gpg.
 # Upload the result over the draft release with
 # scripts/upload-release-artifacts.sh (docs/design/release.md step 6).
-# Extra args pass through (--skip-build, --allow-dirty, etc).
+# Args pass through to build-pkg.sh (--no-notarize, --skip-build,
+# --allow-dirty, etc). The upload script refuses an unnotarized result.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -17,7 +18,7 @@ fi
 . "$CONF"
 
 missing=
-for v in CODESIGN_IDENTITY PKG_SIGN_IDENTITY NOTARY_PROFILE; do
+for v in CODESIGN_IDENTITY PKG_SIGN_IDENTITY; do
     eval "val=\${$v:-}"
     [ -n "$val" ] || missing="$missing $v"
 done
@@ -40,4 +41,7 @@ if [ -n "$missing" ]; then
     exit 1
 fi
 
-exec scripts/build-pkg.sh --sign "$@"
+# The flag order is deliberate: build-pkg.sh's paired flags are
+# last-one-wins, so a caller's --no-notarize overrides the default
+# --notarize, while the trailing --sign prevents an unsigned build.
+exec scripts/build-pkg.sh --notarize "$@" --sign

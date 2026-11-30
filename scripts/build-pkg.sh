@@ -11,6 +11,10 @@
 # Signing is auto-detected (docs/design/packaging.md):
 #   --sign           require signing — fail when the identities are absent
 #   --no-sign        force the -unsigned artifacts even with certs present
+#   --notarize       require notarization; implies --sign and fails when
+#                    NOTARY_PROFILE is unset
+#   --no-notarize    don't notarize, even when NOTARY_PROFILE is set
+#   Repeated paired flags are last-one-wins.
 #   --skip-build     don't compile; collect.sh takes the existing
 #                    target/release binary (in-place only)
 #   --allow-dirty    build the working tree even when signing — the
@@ -21,7 +25,7 @@
 #                      Application" keychain identity, if present)
 #   PKG_SIGN_IDENTITY  signs the .pkg (default: "Developer ID Installer")
 #   NOTARY_PROFILE     notarytool keychain profile — when set, the signed
-#                      pkg is notarized and stapled
+#                      pkg is notarized and stapled unless --no-notarize
 #   GPG_KEY_ID         optional — an armored `gpg --detach-sign` .asc for
 #                      the tarball, next to its detached code signature
 #
@@ -40,6 +44,7 @@ cd "$(dirname "$0")/.."
 PKG=scripts/pkg
 SKIP_BUILD=
 SIGN=auto
+NOTARIZE=auto
 ALLOW_DIRTY=
 NO_WORKTREE=
 for arg in "$@"; do
@@ -47,9 +52,11 @@ for arg in "$@"; do
         --skip-build) SKIP_BUILD=1 ;;
         --sign) SIGN=1 ;;
         --no-sign) SIGN=0 ;;
+        --notarize) NOTARIZE=1 ;;
+        --no-notarize) NOTARIZE=0 ;;
         --allow-dirty) ALLOW_DIRTY=1 ;;
         --no-worktree) NO_WORKTREE=1 ;;
-        *) echo "usage: $0 [--skip-build] [--sign|--no-sign] [--allow-dirty|--no-worktree]" >&2; exit 2 ;;
+        *) echo "usage: $0 [--skip-build] [--sign|--no-sign] [--notarize|--no-notarize] [--allow-dirty|--no-worktree]" >&2; exit 2 ;;
     esac
 done
 
@@ -67,6 +74,14 @@ find_identity() {
     security find-identity -v -p "$1" 2>/dev/null |
         sed -n "s/.*\"\($2[^\"]*\)\".*/\1/p" | head -n1
 }
+if [ "$NOTARIZE" = 1 ]; then
+    if [ "$SIGN" = 0 ]; then
+        echo "--no-sign and --notarize cannot be combined" >&2
+        exit 2
+    fi
+    SIGN=1
+fi
+
 if [ "$SIGN" = 0 ]; then
     CODESIGN_IDENTITY=
     PKG_SIGN_IDENTITY=
@@ -80,7 +95,14 @@ if [ "$SIGN" = 1 ] && { [ -z "$CODESIGN_IDENTITY" ] || [ -z "$PKG_SIGN_IDENTITY"
     echo "  pkg:      ${PKG_SIGN_IDENTITY:-not found}" >&2
     exit 1
 fi
+if [ "$NOTARIZE" = 0 ]; then
+    NOTARY_PROFILE=
+fi
 : "${NOTARY_PROFILE:=}" "${GPG_KEY_ID:=}"
+if [ "$NOTARIZE" = 1 ] && [ -z "$NOTARY_PROFILE" ]; then
+    echo "--notarize was given but NOTARY_PROFILE is unset" >&2
+    exit 1
+fi
 export CODESIGN_IDENTITY PKG_SIGN_IDENTITY NOTARY_PROFILE GPG_KEY_ID
 
 # Naming + provenance state of this checkout (#50).

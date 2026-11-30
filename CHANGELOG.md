@@ -19,6 +19,11 @@ docs/design/release.md.
 
 ### Changed
 
+- **Release packaging controls notarization explicitly** — signed builds
+  still auto-notarize when `NOTARY_PROFILE` is set, but `--notarize` now
+  makes notarization a hard requirement and `--no-notarize` suppresses an
+  ambient profile for signed test builds; release uploads refuse packages
+  without a stapled notarization ticket.
 - **The `--env KEY=VALUE` secret-on-argv warning is interactive
   only** — it fires when stderr is a terminal and stays out of
   scripts and pipelines, where a heuristic nudge with no opt-out

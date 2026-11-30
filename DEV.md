@@ -103,15 +103,19 @@ canonical names only ever ship signed); a build that will sign
 compiles inside a `git worktree` of the release tag under `scratch/`
 so the source can't move mid-build (`--no-worktree` builds in place
 with tag+clean still enforced, `--allow-dirty` drops it — unanchored
-builds also get `-hash`/`-dirty` name mangling); `NOTARY_PROFILE` opts into
-notarize+staple. Signed builds also emit a detached code signature for
-the tarball (`*.tar.gz.sig` — `codesign --verify --detached=<sig>
-<file>`), plus a GPG `.asc` when `GPG_KEY_ID` is set. The signed path
-is `scripts/build-pkg-signed.sh`
-(reading the gitignored `packaging/signing.local.conf` — see
-`signing.conf.example`), then `scripts/upload-release-artifacts.sh
-vX.Y.Z` verifies the signatures and swaps the CI-built unsigned assets
-on the draft release for the signed ones.
+builds also get `-hash`/`-dirty` name mangling). A set `NOTARY_PROFILE`
+opts signed builds into notarize+staple; `--notarize` makes notarization
+a hard requirement and implies `--sign`, while `--no-notarize` suppresses
+an ambient `NOTARY_PROFILE`. Signed builds also emit a detached code
+signature for the tarball (`*.tar.gz.sig` — `codesign --verify
+--detached=<sig> <file>`), plus a GPG `.asc` when `GPG_KEY_ID` is set.
+The signed path is `scripts/build-pkg-signed.sh`: it reads the gitignored
+`packaging/signing.local.conf` (see `signing.conf.example`) for the
+maintainer identities and notary profile, then requires a signed build,
+with notarization required unless `--no-notarize` is passed.
+`scripts/upload-release-artifacts.sh vX.Y.Z`
+verifies the signatures and stapled ticket and swaps the CI-built unsigned
+assets on the draft release for the signed ones.
 
 The design — including the options considered and rejected — lives in
 [docs/design/packaging.md](docs/design/packaging.md).
