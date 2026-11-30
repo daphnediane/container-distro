@@ -33,6 +33,24 @@ docs/design/release.md.
   `userSetup.home` instead of assuming `/home/<user>` (still the
   fallback for machines whose inspect output predates the option).
 
+### Dependencies
+
+- **November dependency patch batch** — runtime, build-time, and CI
+  dependency updates with no corresponding API change in this crate:
+  - `ureq` 3.4.2 -> 3.5.2 and `ureq-proto` 0.6.4 -> 0.7.1:
+    HTTP connection-reuse and transfer-encoding fixes, correct cookie
+    formatting, response body limits applied after decoding, and macOS
+    timeout handling.
+  - `flate2` 1.1.10 -> 1.1.11: gzip/deflate correctness hardening,
+    including truncated-stream detection and decoder reset handling.
+  - `plist` 1.10.3 -> 1.10.4: ASCII plist parsing fixes.
+  - `clap` and `clap_derive` 4.6.7 -> 4.6.9, `clap_complete`
+    4.6.11 -> 4.6.12, and `syn` 3.0.6 -> 3.0.10: command-line derive
+    and completion maintenance updates.
+  - CI actions: `EmbarkStudios/cargo-deny-action` v2.1.1 -> v2.1.3
+    (cargo-deny 0.20.2 -> 0.22.0) and `Swatinem/rust-cache`
+    v2.9.2 -> v2.9.3.
+
 ## 0.9.1 -- 2026-10-24
 
 ### Changed
