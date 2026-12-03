@@ -18,21 +18,21 @@ use std::path::PathBuf;
 /// verified, so bump it together with `VERIFIED_CONTAINER_MINOR` (and
 /// `PKG_SHA256`) once the new release's layout checks out —
 /// docs/design/container-internals.md "version gating".
-pub const PINNED_CONTAINER_VERSION: &str = "1.6.1";
+pub const PINNED_CONTAINER_VERSION: &str = "1.7.1";
 
 /// SHA-256 of `container-<PINNED_CONTAINER_VERSION>-installer-signed.pkg`
 /// — the `digest` GitHub reports for the release asset. Pinned so the
 /// download can't be swapped en route; bump together with
 /// `PINNED_CONTAINER_VERSION` (docs/design/container-internals.md).
 pub(crate) const PKG_SHA256: &str =
-    "cd47846819f06478d067060efe21e516b562ac0a9af8eecad6d5fea0b556b200";
+    "b6739caf3d47ca53a78f1a7edf32521420a75c7941838c3cefa75f30b80f5a97";
 
 /// `container` `major.minor` versions whose internal storage layout we
 /// have verified: `containers/<id>/rootfs.ext4`,
 /// `containers/<id>/runtime-configuration.json` and its
 /// `options.rootFsOverride`. Extended as new `container` minors are
 /// verified — a release-checklist step (docs/design/release.md).
-pub const VERIFIED_CONTAINER_MINOR: &[&str] = &["1.5", "1.6"];
+pub const VERIFIED_CONTAINER_MINOR: &[&str] = &["1.5", "1.6", "1.7"];
 
 /// `container system status --format json`, or `None` when the daemon
 /// isn't answering.

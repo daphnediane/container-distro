@@ -19,6 +19,18 @@ docs/design/release.md.
 
 ### Changed
 
+- **`container` 1.7.x is verified**: the appRoot internals we depend
+  on are unchanged in 1.7.1 (containerization 0.54.0), so the "has not
+  been verified" warning no longer fires on it and the interactive
+  install offer now pins the signed **1.7.1** installer. Verified
+  against the running daemon: `system status` JSON, the sparse
+  `rootfs.ext4` first-start lifecycle, `runtime-configuration.json`'s
+  `rootFsOverride`, the machine plugin-state layout and `machine
+  inspect` fields, `exec -w` dir creation, exit-code propagation, and
+  plugin argv[1] discovery. The one behavioral change is cosmetic to
+  us: `container list` now hides `cluster`-labeled containers
+  alongside `machine` ones, and `cluster` containers are refused even
+  by explicit id — our distro containers carry neither label.
 - **Release packaging controls notarization explicitly** — signed builds
   still auto-notarize when `NOTARY_PROFILE` is set, but `--notarize` now
   makes notarization a hard requirement and `--no-notarize` suppresses an

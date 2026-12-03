@@ -6,7 +6,8 @@ read -- and one writes -- state that is *not* a public interface. This
 document inventories every assumption we make about `container` and
 `container machine` internals: what we rely on, where the code relies on
 it, and what breaks when upstream changes it. Verified against
-`container` 1.5.x and 1.6.x; see [Version gating].
+`container` 1.5.x, 1.6.x, and 1.7.x (containerization 0.54.0); see
+[Version gating].
 
 Risk tiers used below:
 
@@ -143,7 +144,9 @@ missing ones fall back to defaults.
   journal and stop folds it back before the container is deleted.
 - `container export` **deletes an existing output directory** (upstream
   [apple/container#2325]) -- `check_export_output` refuses directories
-  first.
+  first. Fixed on `main` by [apple/container#2589] *after* the 1.7.1
+  tag, so the bug is still live in 1.7.1; keep the guard until the next
+  release ships.
 - `export` snapshots `containers/<id>/rootfs.ext4` literally, ignoring
   any configured rootfs mount -- so it fails on machines and on
   never-booted containers. `distro export` works around this the same
@@ -157,23 +160,31 @@ missing ones fall back to defaults.
   recorded in the journal. Every op resolves the logical name through
   the `<prefix>.distro` label instead, so the id only surfaces in
   `container list`, `container inspect <id>`, and `containers/<id>/`.
-- **`com.apple.container.plugin=machine` hides a container** --
-  upstream's `ContainerListFilters.withoutMachines()` excludes
-  containers carrying that label value, and `container list`,
-  `stop`/`kill`/`delete --all`, `prune`, and `system status` all apply
-  the filter (verified on 1.5.0: a container so labeled is invisible to
-  `list` while `inspect`/`start`/`stop`/`rm` by id still work).
-  `machine` is the only value excluded -- it's a hard-coded carve-out,
-  not general plugin-owner filtering. **To hide distro containers the
-  same way**, add `--label com.apple.container.plugin=machine` in
-  `DistroSpec::create_args` -- nothing else is needed, since all our ops
-  already go through the distro label. Deferred for now: it's an
-  upstream-internal label, and `container list -a` no longer showing
-  your distro containers could surprise users (and would exempt them
-  from `delete --all`, which may or may not be what we want).
-  We would still not copy machines' `autoRemove: true`: a
-  never-dismantled distro's disk lives in `containers/<id>/` and
-  autoRemove would delete it before `dismantle` folds it back.
+- **`com.apple.container.plugin` hides a container** -- since 1.7.1
+  upstream's `ContainerListFilters.withoutPlugins([machine, cluster])`
+  (formerly `withoutMachines()`) excludes containers carrying either
+  label value, and `container list`, `stop`/`kill`/`delete --all`,
+  `prune`, and `system status` all apply the filter. `builder`
+  (buildkit) is *not* filtered. The asymmetry that matters for us:
+  `cluster`-labeled containers are rejected even by explicit id on
+  `start`/`stop`/`kill`/`delete` ([apple/container#2462]), but
+  `machine`-labeled containers still answer `exec`, `inspect`, `logs`,
+  `start`, `stop`, and `rm` by id (verified 1.7.1: a `machine` container
+  is invisible to `list` while every by-id op works). **To hide distro
+  containers the same way**, add `--label
+  com.apple.container.plugin=machine` in `DistroSpec::create_args` --
+  by-id operations keep working, but `container list` can no longer
+  enumerate them, so name → runtime-id resolution would have to move
+  into the journal (record the id at materialize; `inspect` by id still
+  returns state/mounts/IP). Deferred for now: it's an upstream-internal
+  label, upstream is trending toward protecting plugin-owned containers
+  at the id level too (`cluster` first, `machine` plausibly next), and
+  `container list -a` no longer showing your distro containers could
+  surprise users (and would exempt them from `delete --all`, which may
+  or may not be what we want). We would still not copy machines'
+  `autoRemove: true`: a never-dismantled distro's disk lives in
+  `containers/<id>/` and autoRemove would delete it before `dismantle`
+  folds it back.
 - `image load -i` accepts an OCI image-layout tar; we tag manifests with
   all three name annotations -- `org.opencontainers.image.ref.name`,
   `io.containerd.image.name`, and Apple's
@@ -283,7 +294,7 @@ storage -- not a promised interface. Call sites are marked with
 
 ## Version gating
 
-`VERIFIED_CONTAINER_MINOR = ["1.5", "1.6"]` (`src/container/mod.rs`) records the
+`VERIFIED_CONTAINER_MINOR` (`src/container/upstream.rs`) records the
 `major.minor` versions whose appRoot internals we've verified. Any code
 that reads or writes `appRoot` contents -- `container_disk_usage`,
 `container_dir`/`preserve_rootfs`/`restore_rootfs`/`set_rootfs_override`,
@@ -335,6 +346,8 @@ process on stderr when `server.version` isn't a verified release.
 [apple/container#2024]: https://github.com/apple/container/issues/2024
 [apple/container#2210]: https://github.com/apple/container/issues/2210
 [apple/container#2325]: https://github.com/apple/container/issues/2325
+[apple/container#2462]: https://github.com/apple/container/pull/2462
+[apple/container#2589]: https://github.com/apple/container/pull/2589
 [exec-stdio]: upstream-limitations.md#machine-run-exec-fidelity-stdin-argv-first-write
 [export-import]: upstream-limitations.md
 [gui-apps]: notes/gui-apps.md
