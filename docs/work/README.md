@@ -27,7 +27,7 @@ The working roadmap -- open work only, one file per item at
 
 - machines/ --
   [configuration-files](machines/future/configuration-files.md)
-  ([#29], [#33]),
+  ([#29], [#45]),
   [export-import-upstream](machines/future/export-import-upstream.md)
   ([#15]),
   [mounts-outside-home](machines/future/mounts-outside-home.md) ([#3]),
@@ -53,4 +53,5 @@ The working roadmap -- open work only, one file per item at
 [#33]: https://github.com/daphnediane/container-distro/issues/33
 [#34]: https://github.com/daphnediane/container-distro/issues/34
 [#35]: https://github.com/daphnediane/container-distro/issues/35
+[#45]: https://github.com/daphnediane/container-distro/issues/45
 [lower-level-integration]: ../design/lower-level-integration.md#rung-by-rung-how-low-can-cm-go
