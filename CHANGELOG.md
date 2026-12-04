@@ -36,6 +36,14 @@ docs/design/release.md.
   makes notarization a hard requirement and `--no-notarize` suppresses an
   ambient profile for signed test builds; release uploads refuse packages
   without a stapled notarization ticket.
+- **Release artifact provenance is tighter** (#50) — unsigned binstall
+  tarballs now carry an explicit `-unsigned` name like the unsigned pkg,
+  signing builds run from a git worktree of the exact release tag so a
+  dirty or moving checkout cannot contaminate signed artifacts, and the
+  upload script refuses to modify a release that is no longer a draft.
+- **The built-in distro catalog tracks Microsoft's current WSL
+  catalog** — adds AzureLinux and refreshes the AlmaLinux, Fedora,
+  SUSE, Arch Linux, and openSUSE image URLs and hashes.
 - **The `--env KEY=VALUE` secret-on-argv warning is interactive
   only** — it fires when stderr is a terminal and stays out of
   scripts and pipelines, where a heuristic nudge with no opt-out
@@ -52,20 +60,25 @@ docs/design/release.md.
 
 ### Dependencies
 
-- **November dependency patch batch** — runtime, build-time, and CI
-  dependency updates with no corresponding API change in this crate:
+- **Dependency patch batch** — runtime, build-time, and CI dependency
+  updates with no corresponding API change in this crate:
   - `ureq` 3.4.2 -> 3.5.2 and `ureq-proto` 0.6.4 -> 0.7.1:
     HTTP connection-reuse and transfer-encoding fixes, correct cookie
     formatting, response body limits applied after decoding, and macOS
     timeout handling.
   - `flate2` 1.1.10 -> 1.1.11: gzip/deflate correctness hardening,
     including truncated-stream detection and decoder reset handling.
-  - `plist` 1.10.3 -> 1.10.4: ASCII plist parsing fixes.
-  - `clap` and `clap_derive` 4.6.7 -> 4.6.9, `clap_complete`
-    4.6.11 -> 4.6.12, and `syn` 3.0.6 -> 3.0.10: command-line derive
-    and completion maintenance updates.
-  - CI actions: `EmbarkStudios/cargo-deny-action` v2.1.1 -> v2.1.3
-    (cargo-deny 0.20.2 -> 0.22.0) and `Swatinem/rust-cache`
+  - `plist` 1.10.3 -> 1.10.5: ASCII plist parsing fixes.
+  - `clap` 4.6.7 -> 4.6.10, `clap_derive` 4.6.7 -> 4.6.9,
+    `clap_complete` 4.6.11 -> 4.6.12, `clap_mangen` 0.3.3 -> 0.3.4,
+    and `syn` 3.0.6 -> 3.0.10: command-line derive, completion, and
+    man-page maintenance updates.
+  - `anyhow` 1.0.104 -> 1.0.105 and `sha2` 0.11.1 -> 0.11.3:
+    maintenance patch updates.
+  - `rustix` 1.1.5 -> 1.1.6 (transitive): clears the allowed
+    RUSTSEC-2026-0486 unsoundness warning in its xattr handling.
+  - CI actions: `EmbarkStudios/cargo-deny-action` v2.1.1 -> v2.1.5
+    (cargo-deny 0.20.2 -> 0.22.x) and `Swatinem/rust-cache`
     v2.9.2 -> v2.9.3.
 
 ## 0.9.1 -- 2026-10-24
