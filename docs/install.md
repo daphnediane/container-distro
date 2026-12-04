@@ -62,8 +62,8 @@ Expected signers:
 
 - macOS with Apple's [`container`] installed and working
   (`container system start`, `container machine
-  list`). Development targets `container` 1.5.x; a code path that reads
-  `appRoot` internals warns once per process on unverified releases --
+  list`). The verified range is `container` 1.5.x–1.7.x; a code path
+  that reads `appRoot` internals warns once per process on unverified releases --
   see design/container-internals.md. When `container` is missing, an
   interactive `cm`/`container-distro` offers to download the signed
   installer for the verified release (SHA-256 pinned in the binary) and
