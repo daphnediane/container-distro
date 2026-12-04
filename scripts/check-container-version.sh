@@ -10,7 +10,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-MOD=src/container/mod.rs
+MOD=src/container/upstream.rs
 
 latest=$(curl -fsSL \
     "https://api.github.com/repos/apple/container/releases/latest" |
