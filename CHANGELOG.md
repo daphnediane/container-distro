@@ -8,7 +8,15 @@ entries directly. At release time the `-dev` heading is renamed to
 `## X.Y.Z -- YYYY-MM-DD` and audited against the commit log -- see
 docs/design/release.md.
 
-## 0.10.0-dev
+## 0.10.0 -- 2026-12-03
+
+### Highlights
+
+- **Verified against `container` 1.7.x**, with the install offer pinned
+  to the signed 1.7.1 installer.
+- **Release artifacts are tighter end to end**: explicit notarization
+  control, tag-anchored signing builds, and no canonical-name unsigned
+  tarballs.
 
 ### Added
 
