@@ -8,7 +8,7 @@ entries directly. At release time the `-dev` heading is renamed to
 `## X.Y.Z -- YYYY-MM-DD` and audited against the commit log -- see
 docs/design/release.md.
 
-## 0.11.0-dev
+## 1.0.0-dev
 
 ### Added
 
