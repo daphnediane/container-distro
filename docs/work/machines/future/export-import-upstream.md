@@ -1,7 +1,7 @@
 # `cm --export` / `--import` via upstream primitives
 
 - **Issue:** [#15]
-- **Milestone:** none (future -- post-1.0)
+- **Milestone:** none (future -- upstream-dependent)
 
 Once `container export` honors a machine's rootfs mount source, drop
 the scratch-container workaround; once a `--no-boot` machine can be

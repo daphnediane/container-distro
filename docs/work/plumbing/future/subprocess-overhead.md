@@ -1,7 +1,7 @@
 # Subprocess overhead
 
 - **Issue:** [#9]
-- **Milestone:** none (future -- post-1.0)
+- **Milestone:** none (future -- post-2.0)
 
 One `container` spawn per op plus `system status` checks; only worth
 fixing (XPC/Swift client libraries, L1/L2) if it ever hurts. "Rung"

@@ -1,7 +1,7 @@
 # Launcher entries
 
 - **Issue:** [#33]
-- **Milestone:** none (future -- post-1.0)
+- **Milestone:** `2.0`
 
 `[shortcut]` metadata's Start-menu equivalent.
 

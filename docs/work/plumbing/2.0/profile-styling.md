@@ -1,7 +1,7 @@
 # `ProfileTemplate` + macOS profile styling
 
 - **Issue:** [#34]
-- **Milestone:** none (future -- post-1.0)
+- **Milestone:** `2.0`
 
 Map the WT fragment to Terminal.app/iTerm2 fields, and/or native
 `[macosterminal]`/`[iterm2]` extension sections.

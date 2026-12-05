@@ -1,7 +1,7 @@
 # Remote-WSL editor extensions
 
 - **Issue:** [#8]
-- **Milestone:** none (future -- post-1.0)
+- **Milestone:** none (future -- post-2.0)
 
 Decide between the fake-`wsl.exe` shim, a forked `open-remote-wsl`
 resolver, and in-guest `sshd`; open questions are in

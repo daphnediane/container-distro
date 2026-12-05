@@ -1,7 +1,7 @@
 # Configuration files
 
 - **Issues:** [#29], [#45]
-- **Milestone:** none (future -- post-1.0)
+- **Milestone:** `2.0`
 
 Host-side `cm` config (L0) still open; the guest `wsl.conf` subset is
 honored for distros (init reads the live file at boot, mode-gated;

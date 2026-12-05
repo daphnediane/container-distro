@@ -1,7 +1,7 @@
 # GUI apps (WSLg-style)
 
 - **Issue:** [#7]
-- **Milestone:** none (future -- post-1.0)
+- **Milestone:** none (future -- post-2.0)
 
 Open; the X11 cookie path needs care -- see the security notes in
 [gui-apps].

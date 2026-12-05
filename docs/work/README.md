@@ -4,44 +4,48 @@ The working roadmap -- open work only, one file per item at
 `<area>/<milestone>/<feature>.md`:
 
 - `<milestone>` mirrors the GitHub milestone on the item's issue
-  (`1.0`, `distrofs`). `future/` holds items with no milestone
-  (post-1.0 or undated).
+  (`1.0`, `2.0`). `future/` holds items with no milestone (unscheduled
+  or deferred past the numbered milestones).
 - Every item links its GitHub issue; the issue and the design docs it
   cites are the source of truth for details. "Rung" references are the
   integration levels in [lower-level-integration].
 - When an item is completed its file leaves this tree: the
   user-facing change is recorded in the `X.Y.Z-dev` section of
   [CHANGELOG.md](../../CHANGELOG.md), which is the permanent record of
-  what shipped.
+  what shipped. Items closed as not planned leave too; there is no
+  user-facing change to record.
 
 ## Index
 
-### `distrofs` milestone
+### `2.0` milestone
 
-- [interop/distrofs/distrofs-shipping.md](interop/distrofs/distrofs-shipping.md)
-  -- decide how `distrofs` ships ([#35])
-- [interop/distrofs/host-file-access.md](interop/distrofs/host-file-access.md)
-  -- host access to distro filesystems (`\\wsl$`) ([#27])
+- interop/ --
+  [container-mount-shipping](interop/2.0/container-mount-shipping.md)
+  ([#35]), [host-file-access](interop/2.0/host-file-access.md) ([#27])
+- machines/ --
+  [configuration-files](machines/2.0/configuration-files.md)
+  ([#29], [#45]), [network-modes](machines/2.0/network-modes.md)
+  ([#43])
+- plumbing/ --
+  [launcher-entries](plumbing/2.0/launcher-entries.md) ([#33]),
+  [orphaned-session-cleanup](plumbing/2.0/orphaned-session-cleanup.md)
+  ([#69]), [profile-styling](plumbing/2.0/profile-styling.md) ([#34])
 
 ### `future` (no milestone)
 
 - machines/ --
-  [configuration-files](machines/future/configuration-files.md)
-  ([#29], [#45]),
   [export-import-upstream](machines/future/export-import-upstream.md)
   ([#15]),
-  [mounts-outside-home](machines/future/mounts-outside-home.md) ([#3]),
   [machine-run-first-write](machines/future/machine-run-first-write.md)
   ([#4]),
   [localhost-forwarding](machines/future/localhost-forwarding.md)
   ([#5]), [gui-apps](machines/future/gui-apps.md) ([#7])
 - interop/ -- [remote-wsl](interop/future/remote-wsl.md) ([#8])
 - plumbing/ --
-  [launcher-entries](plumbing/future/launcher-entries.md) ([#33]),
-  [profile-styling](plumbing/future/profile-styling.md) ([#34]),
-  [subprocess-overhead](plumbing/future/subprocess-overhead.md) ([#9])
+  [agent-credential-forwarding](plumbing/future/agent-credential-forwarding.md)
+  ([#68]), [subprocess-overhead](plumbing/future/subprocess-overhead.md)
+  ([#9])
 
-[#3]: https://github.com/daphnediane/container-distro/issues/3
 [#4]: https://github.com/daphnediane/container-distro/issues/4
 [#5]: https://github.com/daphnediane/container-distro/issues/5
 [#7]: https://github.com/daphnediane/container-distro/issues/7
@@ -53,5 +57,8 @@ The working roadmap -- open work only, one file per item at
 [#33]: https://github.com/daphnediane/container-distro/issues/33
 [#34]: https://github.com/daphnediane/container-distro/issues/34
 [#35]: https://github.com/daphnediane/container-distro/issues/35
+[#43]: https://github.com/daphnediane/container-distro/issues/43
 [#45]: https://github.com/daphnediane/container-distro/issues/45
+[#68]: https://github.com/daphnediane/container-distro/issues/68
+[#69]: https://github.com/daphnediane/container-distro/issues/69
 [lower-level-integration]: ../design/lower-level-integration.md#rung-by-rung-how-low-can-cm-go

@@ -1,7 +1,7 @@
 # Automatic localhost forwarding
 
 - **Issue:** [#5]
-- **Milestone:** none (future -- post-1.0)
+- **Milestone:** none (future -- post-2.0)
 
 WSL-style dynamic forwarding would supersede the experimental
 `cm --forward`.

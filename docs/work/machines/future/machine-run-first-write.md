@@ -1,7 +1,7 @@
 # `machine run` first-write drop
 
 - **Issue:** [#4]
-- **Milestone:** none (future -- post-1.0)
+- **Milestone:** none (future -- upstream-dependent)
 
 Still open upstream; file an issue (closest:
 [apple/container#1148]).
