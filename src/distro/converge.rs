@@ -12,7 +12,7 @@ use super::journal::{DistroLock, container_dir, journal_fs_path, with_journal_di
 use super::lock::{set_locked, unlock};
 use super::machine::rootfs_override_source;
 use super::set::warn_spec_drift;
-use super::{find, run_container_quiet, runtime_id};
+use super::{find, runtime_id};
 use crate::container::ContainerInfo;
 use crate::distro::spec::DistroSpec;
 use anyhow::{Context, Result};
@@ -97,7 +97,7 @@ pub(super) fn dismantle(name: &str, id: &str, _lock: &DistroLock) -> Result<()> 
                 .with_context(|| format!("failed to move {} into the journal", conv.display()))
         })?;
     }
-    run_container_quiet(&["delete", id])?;
+    crate::runtime::runtime()?.remove_container(id)?;
     // The disk rests locked while nothing mounts it.
     if jfs.is_file() {
         set_locked(&jfs, true)?;

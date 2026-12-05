@@ -216,14 +216,7 @@ pub fn load_rootfs(
         labels,
     )?;
     eprintln!("  loading image into the container store …");
-    let status = crate::container::container_cmd()
-        .args(["image", "load", "-i"])
-        .arg(layout.path())
-        .status()
-        .context("failed to run `container image load`")?;
-    if !status.success() {
-        anyhow::bail!("`container image load` exited with {status}");
-    }
+    crate::runtime::runtime()?.load_image_archive(layout.path())?;
     Ok(())
 }
 

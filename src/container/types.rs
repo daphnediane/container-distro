@@ -76,7 +76,7 @@ pub struct UserSetup {
 
 impl UserSetup {
     /// The provisioned account's guest home — `home` when the machine
-    /// reports an absolute one, else upstream's own default.
+    /// reports an absolute one, else Apple `container`'s own default.
     #[must_use]
     pub fn guest_home(&self) -> String {
         self.home
@@ -360,7 +360,7 @@ mod tests {
     }
 
     #[test]
-    fn user_setup_home_falls_back_to_upstream_default() {
+    fn user_setup_home_falls_back_to_apple_default() {
         let u: UserSetup = serde_json::from_str(r#"{"uid":501,"gid":20,"username":"me"}"#).unwrap();
         assert_eq!(u.guest_home(), "/home/me");
         let u: UserSetup =

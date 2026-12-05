@@ -9,9 +9,9 @@
 use super::adopt::ensure_journal;
 use super::converge::converge;
 use super::create::ensure_running_locked;
+use super::find;
 use super::journal::{DistroLock, container_dir, journal_fs_path, refresh_conf_snapshots};
 use super::machine::{ScratchContainer, export_scratch_name, scratch_image};
-use super::{find, run_container, run_container_quiet};
 use crate::container::{self, ensure_started};
 use anyhow::{Context, Result, bail};
 use std::fs;
@@ -52,7 +52,7 @@ pub fn export(name: &str, output: Option<&Path>) -> Result<()> {
         if let Ok(spec) = lock.spec() {
             refresh_conf_snapshots(name, info.id(), &spec);
         }
-        run_container_quiet(&["stop", info.id()])?;
+        crate::runtime::runtime()?.stop_container(info.id())?;
         true
     } else {
         false
@@ -72,13 +72,7 @@ pub fn export(name: &str, output: Option<&Path>) -> Result<()> {
         eprintln!("container-distro: warning: failed to restart distro `{name}`: {e:#}");
     }
     cloned?;
-    let mut args = vec!["export".to_string(), scratch.0.clone()];
-    if let Some(o) = output {
-        args.push("--output".into());
-        args.push(o.to_string_lossy().into_owned());
-    }
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    run_container(&args)
+    crate::runtime::runtime()?.export_container(&scratch.0, output)
 }
 
 #[cfg(test)]

@@ -4,14 +4,16 @@
  * See LICENSE file for full license text
  */
 
-//! What we know about the upstream `container` release: the version
+//! What we know about Apple's `container` release stream: the version
 //! the install offer pins, the minors whose appRoot internals we have
 //! verified, and the installed daemon's own version. The pin, the SHA,
-//! and the verified list all bump together when a new upstream minor
-//! is verified — docs/design/container-internals.md "version gating".
+//! and the verified list all bump together when a new Apple `container`
+//! minor is verified — docs/design/container-internals.md "version gating".
 
 use std::cmp::Ordering;
 use std::path::PathBuf;
+
+use crate::util::version::cmp_version;
 
 /// The `container` release the interactive install offer downloads and
 /// opens — pinned to a release whose appRoot internals we have
@@ -88,31 +90,6 @@ fn cli_version(text: &str) -> Option<String> {
     (!v.is_empty()).then(|| v.to_string())
 }
 
-/// `X.Y.Z[-suffix]`: the numeric triple first, then a prerelease sorts
-/// before its release (`0.6.0-dev` < `0.6.0`). Two prerelease suffixes
-/// compare lexically — `dev` < `rc.N` — close enough for our tags.
-pub(crate) fn cmp_version(a: &str, b: &str) -> Ordering {
-    fn split(v: &str) -> ([u64; 3], Option<&str>) {
-        let v = v.strip_prefix('v').unwrap_or(v);
-        let (core, pre) = match v.split_once('-') {
-            Some((c, p)) => (c, Some(p)),
-            None => (v, None),
-        };
-        let mut numbers = [0u64; 3];
-        for (n, part) in core.split('.').take(3).enumerate() {
-            numbers[n] = part.parse().unwrap_or(0);
-        }
-        (numbers, pre)
-    }
-    let (an, ap) = split(a);
-    let (bn, bp) = split(b);
-    an.cmp(&bn).then_with(|| match (ap, bp) {
-        (None, Some(_)) => Ordering::Greater,
-        (Some(_), None) => Ordering::Less,
-        (x, y) => x.cmp(&y),
-    })
-}
-
 /// The installed `container` version when it's behind the pinned
 /// release — `None` when nothing is installed (the install offer owns
 /// that case), or when it is current or newer than the pin.
@@ -124,7 +101,7 @@ pub fn behind_pin() -> Option<String> {
 /// A quiet one-line nudge that `container` is behind the newest
 /// verified release — `update` and the version surfaces (`cm -v`,
 /// `container distro version`) all show it. Never blocks; a
-/// newer-than-pinned install is upstream of the verified range and
+/// newer-than-pinned install is ahead of the verified range and
 /// `warn_unverified_version` covers that on the paths that touch
 /// internals.
 pub fn note_behind_pin() {
@@ -142,6 +119,12 @@ pub fn note_behind_pin() {
 pub fn warn_unverified_version() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
+        if crate::runtime::runtime()
+            .ok()
+            .is_none_or(|r| r.backend() != crate::runtime::RuntimeBackend::AppleContainer)
+        {
+            return;
+        }
         if let Some(v) = container_version()
             && !VERIFIED_CONTAINER_MINOR
                 .iter()
@@ -169,16 +152,5 @@ mod tests {
             Some("1.5.0".to_string())
         );
         assert_eq!(cli_version("garbage"), None);
-    }
-
-    #[test]
-    fn version_ordering() {
-        assert_eq!(cmp_version("0.5.0", "0.5.0"), Ordering::Equal);
-        assert_eq!(cmp_version("0.5.0", "v0.5.0"), Ordering::Equal);
-        assert_eq!(cmp_version("0.5.0", "0.6.0"), Ordering::Less);
-        assert_eq!(cmp_version("0.6.0-dev", "0.5.0"), Ordering::Greater);
-        assert_eq!(cmp_version("0.6.0-dev", "0.6.0"), Ordering::Less);
-        assert_eq!(cmp_version("0.6.0-rc.1", "0.6.0"), Ordering::Less);
-        assert_eq!(cmp_version("0.6.0-dev", "0.6.0-rc.1"), Ordering::Less);
     }
 }

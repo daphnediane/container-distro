@@ -10,7 +10,7 @@ use super::adopt::migrate_once;
 use super::lock::{is_locked, open_locked_rw, set_locked, unlock, write_nofollow};
 use super::{distro_name, distros, find};
 use crate::catalog::wsl;
-use crate::container::{self, container_cmd};
+use crate::container;
 use crate::distro::spec::{Automount, DistroSpec, HomeMount, JournalSpec};
 use crate::naming::state_dir;
 use anyhow::{Context, Result, bail};
@@ -26,7 +26,7 @@ pub(super) fn container_dir(id: &str) -> Result<PathBuf> {
 }
 
 /// The journal root — `state_dir()/distros`, inside our own Application
-/// Support directory. Upstream keeps plugin state under
+/// Support directory. Apple `container` keeps plugin state under
 /// `appRoot/plugin-state/`, but that path lives inside *another app's*
 /// data folder: an unentitled client writing there trips macOS's
 /// app-data consent prompt, and resolving `appRoot` costs a
@@ -191,21 +191,16 @@ pub(super) fn journal_conf_path(name: &str, which: &str) -> Result<PathBuf> {
 fn cp_out(id: &str, guest: &str) -> Result<Option<Vec<u8>>> {
     let tmp = tempfile::tempdir().context("failed to create a snapshot scratch dir")?;
     let dst = tmp.path().join("conf");
-    let out = container_cmd()
-        .arg("cp")
-        .arg(format!("{id}:{guest}"))
-        .arg(&dst)
-        .output()?;
-    if !out.status.success() {
-        let stderr = String::from_utf8_lossy(&out.stderr);
+    if let Err(e) = crate::runtime::runtime()?.copy_out(id, guest, &dst) {
+        let message = format!("{e:#}");
         // vminitd reports ENOENT for a missing guest path — treat it
         // as "absent" but leave other failures (container stopped
         // between our check and the copy, a directory at the path)
         // for the caller.
-        if stderr.contains("not found") || stderr.contains("No such file") {
+        if message.contains("not found") || message.contains("No such file") {
             return Ok(None);
         }
-        bail!("container cp {guest}: {}", stderr.trim());
+        return Err(e);
     }
     let mut text = fs::read(&dst)?;
     text.truncate(64 * 1024);

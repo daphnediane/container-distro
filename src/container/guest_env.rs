@@ -12,11 +12,11 @@ use std::process::Command;
 
 /// `--env`/`--env-file` arguments for `container exec` and `machine run`.
 ///
-/// Both forms are resolved by the `container` CLI itself (`Parser.allEnv`
-/// upstream): a bare `KEY` is looked up in *its* environment, and files
-/// are read host-side — so neither puts a value on any argv. Only the
-/// literal `KEY=VALUE` form does, which is what [`GuestEnv::warn_secrets`]
-/// is about.
+/// Both forms are resolved by the Apple `container` CLI itself
+/// (`Parser.allEnv` upstream): a bare `KEY` is looked up in *its*
+/// environment, and files are read host-side — so neither puts a value on
+/// any argv. Only the literal `KEY=VALUE` form does, which is what
+/// [`GuestEnv::warn_secrets`] is about.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GuestEnv {
     /// `KEY=VALUE`, or `KEY` to inherit from the host.
@@ -41,8 +41,8 @@ impl GuestEnv {
     }
 
     /// Append `--env-file`/`--env` (or `-e` for `machine run`) arguments.
-    /// Order between the two is irrelevant: upstream merges files first,
-    /// then `--env`, later wins per key.
+    /// Order between the two is irrelevant: the Apple CLI merges files
+    /// first, then `--env`, later wins per key.
     pub fn push_args(&self, cmd: &mut Command, env_flag: &str) {
         for f in &self.files {
             cmd.args(["--env-file", f]);

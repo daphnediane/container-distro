@@ -44,5 +44,6 @@ pub mod cli;
 pub mod container;
 pub mod distro;
 pub mod naming;
+pub mod runtime;
 pub mod setup;
 pub mod util;
