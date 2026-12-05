@@ -10,6 +10,15 @@ docs/design/release.md.
 
 ## 0.11.0-dev
 
+### Added
+
+- **Experimental container-engine seam behind `--dev`** — distro list,
+  start/stop/delete, and first-boot provisioning now go through an internal
+  `ContainerEngine` interface. The `container` CLI remains the default and
+  only supported backend; `CONTAINER_DISTRO_ENGINE` can select compiled-in
+  experimental backends for development, and is ignored unless `--dev` is
+  passed on that invocation.
+
 ## 0.10.0 -- 2026-12-03
 
 ### Highlights

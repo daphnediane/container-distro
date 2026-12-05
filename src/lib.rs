@@ -43,6 +43,7 @@ pub mod catalog;
 pub mod cli;
 pub mod container;
 pub mod distro;
+pub(crate) mod engine;
 pub mod naming;
 pub mod setup;
 pub mod util;

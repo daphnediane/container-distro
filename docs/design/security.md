@@ -215,7 +215,11 @@ hijacked `PATH` or `CONTAINER_CLI` runs an arbitrary binary as the user.
   `CONTAINER_CLI` redirects are honored only under `--dev` on that
   invocation — a value planted in a shell profile is ignored with a
   warning — except values equal to the default resolution (`container`
-  or the installed path), which can't redirect anything anyway; and
+  or the installed path), which can't redirect anything anyway;
+  `CONTAINER_DISTRO_ENGINE` is the same shape of per-invocation test seam
+  for the experimental lifecycle transport (`cli`, `apple-xpc`, or
+  `apple-swift`) — Apple backend values are ignored unless `--dev` was
+  passed and fail closed when their Cargo feature was not compiled; and
   `id`/`sysctl` are no longer spawned -- `getpwuid_r`,
   `getuid`/`getgid`, and `sysctlbyname` do the lookups in-process (C2).
   If we later need richer system introspection (CPU/memory/processes,

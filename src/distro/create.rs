@@ -15,7 +15,7 @@ use super::journal::{
     DistroLock, distro_exists, journal_dir, read_journal, refresh_conf_snapshots, write_journal,
 };
 use super::names::{bail_if_staged, bail_machine_shadow};
-use super::{find, iso_now, run_container, run_container_quiet};
+use super::{find, iso_now, run_container_quiet};
 use crate::container::{self, ContainerInfo, default_machine_name, ensure_started, validate_name};
 use crate::distro::spec::{
     Arch, Automount, ConfList, DistroOrigin, DistroSpec, HomeMount, HostUser, INIT_DIR, Intent,
@@ -23,6 +23,7 @@ use crate::distro::spec::{
     automounts, mode_from_flags,
 };
 use crate::distro::terminal;
+use crate::engine::ExecRequest;
 use anyhow::{Context, Result, bail};
 use std::path::Path;
 use std::{env, fs};
@@ -441,10 +442,16 @@ pub(super) fn create_container(spec: &DistroSpec, id: &str) -> Result<()> {
 pub(super) fn boot(name: &str, id: &str, lock: &DistroLock) -> Result<()> {
     let (r, _) = lock.spec()?.resolve();
     refresh_mounted_assets(name, r.admin)?;
-    run_container_quiet(&["start", id])?;
+    let engine = crate::engine::engine()?;
+    engine.start_container(id)?;
     let init = format!("{INIT_DIR}/init");
-    run_container(&["exec", "--user", "0:0", id, &init, "-u"])
+    let request = ExecRequest::root(id, init.clone(), vec!["-u".into()]);
+    let code = engine
+        .exec_noninteractive(&request)
         .with_context(|| format!("user setup failed in `{name}`"))?;
+    if code != 0 {
+        bail!("user setup failed in `{name}`: `{init} -u` exited with status {code}");
+    }
     // Snapshot the guest config while the container is up — the only
     // window `container cp` can read it — for host-side consumers now
     // and later.

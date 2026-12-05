@@ -255,7 +255,7 @@ pub fn json_output<T: DeserializeOwned>(args: &[&str]) -> Result<T> {
 
 /// All containers, running or not.
 pub fn list_containers() -> Result<Vec<ContainerInfo>> {
-    json_output(&["list", "--all", "--format", "json"])
+    crate::engine::engine()?.list_containers()
 }
 
 /// Check a machine/distro name: lowercase DNS-style (`[a-z0-9-]`, not

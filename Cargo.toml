@@ -27,6 +27,13 @@ exclude = [
 # (https://github.com/daphnediane/container-mount); `scripts/build-distrofs.sh`
 # builds it there and installs `distrofs-server-<arch>` into libexec.
 
+[features]
+default = []
+# Experimental backend: pure-Rust XPC client for apple/container.
+engine-apple-xpc = []
+# Experimental backend: Swift ContainerAPIClient bridge.
+engine-apple-swift = []
+
 [dependencies]
 anyhow = "1.0"
 clap = { version = "4.6", features = ["derive"] }

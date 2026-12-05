@@ -16,7 +16,7 @@ use super::journal::{
     preserved_rootfs, refresh_conf_snapshots, with_journal_root_unlocked, with_preserved_unlocked,
 };
 use super::lock::unlock;
-use super::{distro_name, distros, find, run_container_quiet};
+use super::{distro_name, distros, find};
 use crate::container::{self, ensure_started};
 use crate::distro::terminal;
 use anyhow::{Context, Result, bail};
@@ -54,7 +54,7 @@ pub fn stop(names: &[String]) -> Result<()> {
                 if let Ok(spec) = lock.spec() {
                     refresh_conf_snapshots(n, info.id(), &spec);
                 }
-                run_container_quiet(&["stop", info.id()])?;
+                crate::engine::engine()?.stop_container(info.id())?;
             }
             dismantle(n, info.id(), &lock)?;
         }
@@ -144,9 +144,9 @@ pub fn delete(force: bool, names: &[String]) -> Result<()> {
                 if !force {
                     bail!("distro `{n}` is running (stop it first or use --force)");
                 }
-                run_container_quiet(&["stop", info.id()])?;
+                crate::engine::engine()?.stop_container(info.id())?;
             }
-            run_container_quiet(&["delete", info.id()])?;
+            crate::engine::engine()?.delete_container(info.id(), force)?;
         }
         remove_journal_dir(n)?;
         cleanup_preserved(n);

@@ -181,6 +181,11 @@ enable them — see `.devin/rules/security.md`. Currently gated:
   (`container`, `/usr/local/bin/container`) are honored without
   `--dev` — they can't redirect anything. Ignored values warn once.
 - `CONTAINER_DISTRO_RELEASES_URL` — the release-API fixture above.
+- `CONTAINER_DISTRO_ENGINE` — experimental container-lifecycle transport:
+  `cli` (the default), `apple-xpc`, or `apple-swift`. The Apple values
+  also need their matching Cargo feature (`engine-apple-xpc` or
+  `engine-apple-swift`); an unavailable or unknown explicit value fails
+  rather than silently falling back. Ignored values warn once.
 
 ## Releases
 
