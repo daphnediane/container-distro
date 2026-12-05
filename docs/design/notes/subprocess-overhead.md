@@ -28,8 +28,12 @@ compat shim -- it only becomes a gap if:
 
 ## Recommendation
 
-Do nothing. Revisit only if profiling shows subprocess time matters or
-JSON drift actually breaks us -- then go L2, not L1.
+Do nothing on main. The `feature/container-engine` branch now has
+[experiment evidence](container-engine-experiment.md): it confirms that
+both lower transports are technically reachable, but also quantifies why
+neither is a casual replacement for the CLI. Revisit only if profiling
+shows subprocess time matters or JSON drift actually breaks us -- then go
+L2, not L1.
 
 ## Related
 

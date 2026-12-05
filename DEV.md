@@ -187,19 +187,31 @@ enable them — see `.devin/rules/security.md`. Currently gated:
   `engine-apple-swift`); an unavailable or unknown explicit value fails
   rather than silently falling back. Ignored values warn once.
 
-  Example for the pure-Rust XPC backend:
+  Examples:
 
   ```bash
   cargo build --features engine-apple-xpc
   CONTAINER_DISTRO_ENGINE=apple-xpc cargo run --features engine-apple-xpc -- --dev list
+
+  cargo build --features engine-apple-swift
+  CONTAINER_DISTRO_ENGINE=apple-swift cargo run --features engine-apple-swift -- --dev list
   ```
 
   `apple-xpc` pins the API server to Apple's signed release build and
   therefore fails closed against a self-built apiserver. It currently uses
   synchronous XPC with no request timeout or cancellation, does not
   reproduce upstream's pipe-copying stdio or signal forwarding, and is
-  pinned by inspection to the `container` 1.7.1 wire schema. Those are
-  experiment limitations, not production semantics.
+  pinned by inspection to the `container` 1.7.1 wire schema.
+
+  `apple-swift` builds `swift/ContainerEngineBridge`, exact-pinned to
+  upstream `container` 1.7.1. Static linking works in the proof of concept,
+  but the bridge carries a large SwiftPM dependency graph, repeats system
+  linker settings in `build.rs`, and embeds Swift runtime rpaths derived
+  from the local toolchain. Its synchronous C boundary can still block
+  indefinitely, although noninteractive exec uses upstream `ProcessIO` and
+  its pipe/signal handling. Both Apple backends are experiment limitations,
+  not production semantics. Comparative evidence lives in
+  [docs/design/notes/container-engine-experiment.md](docs/design/notes/container-engine-experiment.md).
 
 ## Releases
 

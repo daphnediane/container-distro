@@ -83,7 +83,8 @@ re-verify on each `container` release -- see container-internals.md.
   for a compat shim whose job is being boring and dependable. The
   `feature/container-engine` branch deliberately prototypes this rung
   anyway — as measured experiment evidence for a backend abstraction,
-  not as a reversal of this rejection.
+  not as a reversal of this rejection. The resulting measurements are in
+  [notes/container-engine-experiment.md](notes/container-engine-experiment.md).
 - **L2 -- Swift client libraries behind a C shim.** The best next rung
   *if one is ever needed*: `MachineAPIClient`/`ContainerAPIClient` are
   exported products, so a small Swift dylib could expose a handful of

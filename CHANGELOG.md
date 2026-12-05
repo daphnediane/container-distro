@@ -17,9 +17,9 @@ docs/design/release.md.
   `ContainerEngine` interface. The `container` CLI remains the default and
   only supported backend; `CONTAINER_DISTRO_ENGINE` can select compiled-in
   experimental backends for development, and is ignored unless `--dev` is
-  passed on that invocation. The first experimental backend,
-  `engine-apple-xpc`, is a pure-Rust XPC client for the small lifecycle
-  subset and is intended for design comparison rather than production use.
+  passed on that invocation. Experimental backends cover a pure-Rust XPC
+  client (`engine-apple-xpc`) and a Swift `ContainerAPIClient` bridge
+  (`engine-apple-swift`) for design comparison rather than production use.
 
 ## 0.10.0 -- 2026-12-03
 

@@ -32,7 +32,7 @@ trade-offs, not commitments:
 | [naming]                  | Every persistent name, label, and path -- the rename checklist and migration strategy                                                                     |
 | [release]                 | Release process -- versioning, `vX.Y.Z` tags, `release/X.Y` branches                                                                                      |
 | [packaging]               | What releases ship (.pkg, binstall tarball), options considered and rejected, signing/notarization setup                                                  |
-| [design/notes/]           | Per-item analyses for open work: configuration files, GUI apps, service-startup semantics, subprocess overhead                                            |
+| [design/notes/]           | Per-item analyses for open work: configuration files, GUI apps, service-startup semantics, subprocess overhead, container-engine experiment evidence                                            |
 
 Upstream references:
 

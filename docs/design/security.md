@@ -667,6 +667,34 @@ yet.
   behavior gaps from the CLI. A real migration would need versioned
   schema verification and async cancellation/timeout semantics.
 
+### T16. The experimental Swift bridge carries a large mixed-language surface
+
+The `engine-apple-swift` proof of concept calls upstream's real
+`ContainerAPIClient`, but links it into this binary through a custom Swift
+static archive, a synchronous C/JSON boundary, `swift-rs`, and an exact
+source pin of `apple/container` 1.7.1. That keeps XPC protocol encoding in
+upstream code while substantially increasing build-time and dependency
+surface. The runtime also depends on Swift runtime rpaths derived from the
+local toolchain in this experiment.
+
+- **Accepted because:** this is a compile-time, dev-mode experiment for
+  comparing source-level client coupling against the CLI and direct XPC;
+  it is never enabled by default and is not a production support
+  commitment.
+- **Mitigations that exist:** the backend is compiled only with
+  `engine-apple-swift`, selected only by `CONTAINER_DISTRO_ENGINE` together
+  with an explicit `--dev`, and still talks to the same user-owned
+  apiserver enforcing same-user requests. The C boundary passes JSON and
+  ownership-managed strings rather than exposing Swift object layouts;
+  noninteractive exec uses upstream `ProcessIO` rather than a custom fd
+  relay.
+- **Residuals:** the synchronous semaphore boundary has no caller-controlled
+  timeout or cancellation. Static linking required manually repeating
+  SwiftPM linker metadata, so upstream dependency changes can become silent
+  link/runtime defects until rebuilt. Exact-pin churn, toolchain runtime
+  rpaths, and the large dependency graph make packaging risk materially
+  higher than either the CLI or pure-Rust XPC experiment.
+
 ## Restricted distros
 
 The user-facing description of `--restricted` -- what it sets and what
