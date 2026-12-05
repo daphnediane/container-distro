@@ -8,6 +8,8 @@ entries directly. At release time the `-dev` heading is renamed to
 `## X.Y.Z -- YYYY-MM-DD` and audited against the commit log -- see
 docs/design/release.md.
 
+## 2.0.0-dev
+
 ## 1.0.0 -- 2026-12-05
 
 ### Highlights
