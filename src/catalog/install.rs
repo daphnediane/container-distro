@@ -115,7 +115,7 @@ pub fn install_resolved(
     requested_name: Option<String>,
     opts: &CreateOptions,
 ) -> Result<String> {
-    container::ensure_started()?;
+    crate::distro::ensure_runtime_ready()?;
     match resolved {
         Resolved::Image {
             image,

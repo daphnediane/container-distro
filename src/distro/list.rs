@@ -17,8 +17,8 @@ use super::journal::{
     DistroLock, distro_busy, distro_exists, journal_fs_path, journal_names, preserved_dir,
     preserved_journal, read_journal,
 };
-use super::{distro_name, distros, find, run_container};
-use crate::container::{self, ContainerInfo, ensure_started};
+use super::{distro_name, distros, find};
+use crate::container::{self, ContainerInfo};
 use crate::distro::spec::{
     DistroOrigin, DistroSpec, HomeMount, JournalSpec, LABEL_HOME_MOUNT, LABEL_IMPORTED_FROM,
     OriginSource, ResolvedSpec, size_bytes,
@@ -381,20 +381,20 @@ fn peek(name: &str) -> Result<()> {
     }
     let spec = lock.spec()?;
     let id = materialize(name, &spec, &lock)?;
-    let r = run_container(&["inspect", &id]);
+    let r = crate::runtime::runtime().and_then(|r| r.inspect_container(&id));
     dismantle(name, &id, &lock)?;
     r
 }
 
 pub fn inspect(names: &[String]) -> Result<()> {
-    ensure_started()?;
+    super::ensure_runtime_ready()?;
     container::warn_unverified_version();
     for n in names {
         // A running distro inspects as-is; anything else converges to
         // the journal view first so the output shows the configuration
         // the next start will actually apply.
         if let Some(info) = find(n).ok().filter(|i| i.is_running()) {
-            run_container(&["inspect", info.id()])?;
+            crate::runtime::runtime()?.inspect_container(info.id())?;
         } else if distro_exists(n)? {
             peek(n)?;
         } else {

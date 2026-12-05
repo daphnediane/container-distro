@@ -63,6 +63,12 @@ pub use run::{RunOpts, run_command};
 pub use set::set;
 pub(crate) use terminal::take_import;
 
+/// Ensure the selected container runtime is ready for distro operations.
+/// Apple machine/system startup remains outside this portable path.
+pub(crate) fn ensure_runtime_ready() -> Result<()> {
+    crate::runtime::runtime()?.ensure_ready()
+}
+
 /// Run a `container` command with inherited stdio; fail on non-zero exit.
 fn run_container(args: &[&str]) -> Result<()> {
     let status = container_cmd()

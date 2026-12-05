@@ -40,7 +40,13 @@ use std::path::PathBuf;
 /// A same-named *machine* is refused unless `force` — `cm` would
 /// resolve `new` to the distro, silently shadowing it.
 pub fn rename(old: &str, new: &str, force: bool) -> Result<()> {
-    ensure_started()?;
+    super::ensure_runtime_ready()?;
+    if !crate::runtime::runtime()?
+        .capabilities()
+        .external_mutable_rootfs
+    {
+        bail!("distro rename is not implemented yet for the selected runtime backend");
+    }
     container::warn_unverified_version();
     validate_name(new)?;
     if old == new {
@@ -68,7 +74,7 @@ pub fn rename(old: &str, new: &str, force: bool) -> Result<()> {
     // carries the disk, and no container is left naming `old`.
     let was_running = if let Some(info) = find(old).ok().filter(|i| i.is_running()) {
         refresh_conf_snapshots(old, info.id(), &spec);
-        run_container_quiet(&["stop", info.id()])?;
+        crate::runtime::runtime()?.stop_container(info.id())?;
         true
     } else {
         false
@@ -132,10 +138,10 @@ pub fn rename(old: &str, new: &str, force: bool) -> Result<()> {
     Ok(())
 }
 
-/// Rename a `container machine` (`cm --rename --machine`). Upstream has
-/// no rename — the machine's id is its bundle path — so the machine is
-/// recreated: `machine create` under `new` with the same image and
-/// resources, then the old `rootfs.ext4` is cloned over the new one's
+/// Rename a `container machine` (`cm --rename --machine`). Apple
+/// `container` has no rename — the machine's id is its bundle path — so
+/// the machine is recreated: `machine create` under `new` with the same
+/// image and resources, then the old `rootfs.ext4` is cloned over the new one's
 /// (the same disk swap [`migrate_to_machine`] uses). The old machine
 /// is removed once the new one exists and its carried disk boots; a
 /// default marker is re-pointed at `new`.

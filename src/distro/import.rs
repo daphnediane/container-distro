@@ -12,7 +12,7 @@ use super::images::{
 };
 use super::journal::{distro_exists, lower_sharing, write_conf_snapshots, wsl_automount_disabled};
 use super::names::bail_if_staged;
-use crate::container::{ensure_started, validate_name};
+use crate::container::validate_name;
 use crate::distro::spec::{
     Arch, Intent, LABEL_IMPORTED_FROM, LABEL_ROOTFS_SHA256, OriginSource, WslConf, WslConfMode,
 };
@@ -54,7 +54,7 @@ pub fn import(
     pkg: Option<&wsl::PackageConf>,
 ) -> Result<String> {
     validate_name(name)?;
-    ensure_started()?;
+    super::ensure_runtime_ready()?;
     if distro_exists(name)? {
         bail!("distro `{name}` already exists");
     }

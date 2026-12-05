@@ -188,7 +188,7 @@ pub fn import_machine(name: &str, file: &Path, arch: Option<Arch>, force: bool) 
     // `machine create` boots the machine; its internal boot absorbs the
     // first-boot provisioning reboot. `--no-boot` is avoided on purpose:
     // a `machine run` on a never-booted machine races the boot and fails
-    // every time (upstream apple/container#2024-adjacent). A failed create keeps the
+    // every time (in the apple/container#2024 cluster). A failed create keeps the
     // shared tag — a cache entry — but drops the per-machine one, which
     // belongs to a machine that never landed.
     if let Err(e) = run_container(&[

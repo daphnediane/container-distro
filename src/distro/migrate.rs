@@ -141,7 +141,7 @@ fn migrate_to_distro(
         }
     }) {
         if let Ok(info) = find(name) {
-            let _ = run_container_quiet(&["delete", info.id()]);
+            let _ = crate::runtime::runtime().and_then(|r| r.remove_container(info.id()));
         }
         let _ = remove_journal_dir(name);
         if was_running {
@@ -254,7 +254,7 @@ pub fn migrate_to_machine(
     let spec = lock.spec()?;
     let was_running = if let Some(info) = find(distro).ok().filter(|i| i.is_running()) {
         refresh_conf_snapshots(distro, info.id(), &spec);
-        run_container_quiet(&["stop", info.id()])?;
+        crate::runtime::runtime()?.stop_container(info.id())?;
         true
     } else {
         false

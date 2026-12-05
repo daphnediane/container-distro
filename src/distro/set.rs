@@ -9,11 +9,11 @@
 use super::adopt::ensure_journal;
 use super::converge::{dismantle, materialize};
 use super::create::{boot, check_sources, warn_public_publish};
+use super::find;
 use super::host::host_home;
 use super::images::remove_snapshot_images;
 use super::journal::{DistroLock, refresh_conf_snapshots, write_conf_snapshots};
-use super::{find, run_container_quiet};
-use crate::container::{self, ContainerInfo, ensure_started};
+use crate::container::{self, ContainerInfo};
 use crate::distro::spec::{DistroSpec, HostUser, ResolvedSpec, SpecChanges, size_bytes};
 use crate::distro::terminal;
 use anyhow::{Result, bail};
@@ -150,7 +150,7 @@ pub(super) fn warn_spec_drift(name: &str, info: &ContainerInfo, lock: &DistroLoc
 /// report of the resulting spec can say what changed and what the
 /// user's own flags still pin.
 pub fn set(name: &str, changes: &SpecChanges) -> Result<()> {
-    ensure_started()?;
+    super::ensure_runtime_ready()?;
     container::warn_unverified_version();
     if changes.is_empty() {
         bail!("nothing to change (see `container distro set --help`)");
@@ -172,7 +172,7 @@ pub fn set(name: &str, changes: &SpecChanges) -> Result<()> {
     if let Some(info) = &info {
         if was_running {
             refresh_conf_snapshots(name, info.id(), &old);
-            run_container_quiet(&["stop", info.id()])?;
+            crate::runtime::runtime()?.stop_container(info.id())?;
         }
         dismantle(name, info.id(), &lock)?;
     }

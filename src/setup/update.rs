@@ -37,9 +37,9 @@ use serde_json::Value;
 use tempfile::NamedTempFile;
 
 use crate::catalog::wsl;
-use crate::container::upstream::cmp_version;
 use crate::container::{self, install};
 use crate::setup::privilege;
+use crate::util::version::cmp_version;
 
 /// The GitHub repo releases come from — matches Cargo.toml's
 /// `repository`, restated here so a typo can't redirect the download.

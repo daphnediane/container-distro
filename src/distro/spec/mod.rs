@@ -14,6 +14,7 @@ mod wsl_conf;
 
 use crate::container::ContainerInfo;
 use crate::naming::{label_key, label_lookup};
+use crate::runtime::{ContainerPrivilege, RuntimeContainerSpec};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -31,6 +32,11 @@ pub const LABEL_DISTRO: &str = "distro";
 
 /// The home-directory mount mode (`rw`/`ro`/`none`).
 pub const LABEL_HOME_MOUNT: &str = "home-mount";
+
+/// The distro's semantic source image. Snapshot-backed runtimes boot
+/// from a local rootfs snapshot after the first stop, so the live image
+/// reference alone is no longer the distro's recorded source image.
+pub const LABEL_IMAGE: &str = "image";
 
 /// The provisioned account as `name:uid:gid`.
 pub const LABEL_USER: &str = "user";
@@ -442,10 +448,98 @@ impl JournalSpec {
 }
 
 impl ResolvedSpec {
-    /// Arguments for `container create`, mirroring how the machine plugin
-    /// configures a machine: our init as the entrypoint, all capabilities,
-    /// no masked or read-only paths, SSH agent forwarding, and the host
-    /// account passed through the `CONTAINER_*` environment.
+    /// The backend-neutral creation request for this distro container.
+    /// Provider backends translate this into their own argv or API shape.
+    /// `runtime_id` is the ephemeral container's id (`<name>-<suffix>`) —
+    /// the distro's logical `name` reaches the container through labels
+    /// and `CONTAINER_MACHINE_ID`. `automounts` is the `/Volumes` set
+    /// computed at materialize time; `ctx` fills host resource defaults.
+    pub fn runtime_container_spec(
+        &self,
+        ctx: &ResolveCtx,
+        runtime_id: &str,
+        assets_dir: &str,
+        host_home: &str,
+        automounts: &[MountSpec],
+    ) -> RuntimeContainerSpec {
+        let labels = vec![
+            (label_key(LABEL_DISTRO), self.name.clone()),
+            (label_key(LABEL_IMAGE), self.image.clone()),
+            (label_key(LABEL_HOME_MOUNT), self.home_mount.as_str().into()),
+            (label_key(LABEL_USER), self.user.to_label()),
+            (
+                label_key(LABEL_ADMIN),
+                if !self.admin {
+                    "false"
+                } else if self.admin_grant {
+                    "true"
+                } else {
+                    "never"
+                }
+                .into(),
+            ),
+            (label_key(LABEL_AUTOMOUNT), self.automount.as_str().into()),
+            (label_key(LABEL_PRESET), self.preset.as_str().into()),
+            (label_key(LABEL_WSL_CONF), self.wsl_conf.names_list()),
+        ];
+        let mut mounts = vec![MountSpec {
+            source: assets_dir.to_string(),
+            target: INIT_DIR.into(),
+            read_only: true,
+            options: Vec::new(),
+        }];
+        match self.home_mount {
+            HomeMount::Rw => mounts.push(MountSpec {
+                source: host_home.to_string(),
+                target: host_home.to_string(),
+                read_only: false,
+                options: Vec::new(),
+            }),
+            HomeMount::Ro => mounts.push(MountSpec {
+                source: host_home.to_string(),
+                target: host_home.to_string(),
+                read_only: true,
+                options: Vec::new(),
+            }),
+            HomeMount::None => {}
+        }
+        mounts.extend(self.mounts.iter().cloned());
+        mounts.extend(automounts.iter().cloned());
+        let mut environment = vec![
+            ("CONTAINER_MACHINE_ID".into(), self.name.clone()),
+            ("CONTAINER_USER".into(), self.user.name.clone()),
+            ("CONTAINER_UID".into(), self.user.uid.to_string()),
+            ("CONTAINER_GID".into(), self.user.gid.to_string()),
+            ("CONTAINER_HOME".into(), self.user.guest_home()),
+        ];
+        if self.admin && self.admin_grant {
+            environment.push(("CONTAINER_ADMIN".into(), "1".into()));
+        }
+        // The honored guest-side features — `init` treats an absent or
+        // empty list as "never open the file", so distros that opted
+        // out emit nothing and read nothing.
+        let guest_feats = self.wsl_conf.difference(WslConf::AUTOMOUNT);
+        if !guest_feats.is_empty() {
+            environment.push(("CONTAINER_WSL_CONF".into(), guest_feats.to_string()));
+        }
+        RuntimeContainerSpec {
+            runtime_id: runtime_id.to_string(),
+            logical_name: self.name.clone(),
+            image: self.image.clone(),
+            arch: self.arch,
+            labels,
+            entrypoint: format!("{INIT_DIR}/init"),
+            mounts,
+            publish: self.publish.clone(),
+            network: self.network.clone(),
+            cpus: self.cpus.unwrap_or(ctx.cpus),
+            memory: self.memory.clone().unwrap_or_else(|| ctx.memory.clone()),
+            environment,
+            ssh_agent: self.ssh,
+            privilege: ContainerPrivilege::Full,
+        }
+    }
+
     /// The `container create` argv for this spec. `runtime_id` is the
     /// ephemeral container's id (`<name>-<suffix>`) — the distro's
     /// logical `name` only reaches the container through labels and
@@ -463,112 +557,9 @@ impl ResolvedSpec {
         host_home: &str,
         automounts: &[MountSpec],
     ) -> Vec<String> {
-        let mut a: Vec<String> = ["create", "--name", runtime_id].map(String::from).to_vec();
-        let mut push = |k: &str, v: String| {
-            a.push(k.to_string());
-            a.push(v);
-        };
-        push(
-            "--label",
-            format!("{}={}", label_key(LABEL_DISTRO), self.name),
-        );
-        push(
-            "--label",
-            format!(
-                "{}={}",
-                label_key(LABEL_HOME_MOUNT),
-                self.home_mount.as_str()
-            ),
-        );
-        push(
-            "--label",
-            format!("{}={}", label_key(LABEL_USER), self.user.to_label()),
-        );
-        push(
-            "--label",
-            format!(
-                "{}={}",
-                label_key(LABEL_ADMIN),
-                if !self.admin {
-                    "false"
-                } else if self.admin_grant {
-                    "true"
-                } else {
-                    "never"
-                }
-            ),
-        );
-        push(
-            "--label",
-            format!("{}={}", label_key(LABEL_AUTOMOUNT), self.automount.as_str()),
-        );
-        push(
-            "--label",
-            format!("{}={}", label_key(LABEL_PRESET), self.preset.as_str()),
-        );
-        push(
-            "--label",
-            format!(
-                "{}={}",
-                label_key(LABEL_WSL_CONF),
-                self.wsl_conf.names_list()
-            ),
-        );
-        push("--entrypoint", format!("{INIT_DIR}/init"));
-        push("--volume", format!("{assets_dir}:{INIT_DIR}:ro"));
-        match self.home_mount {
-            HomeMount::Rw => push("--volume", format!("{host_home}:{host_home}")),
-            HomeMount::Ro => push("--volume", format!("{host_home}:{host_home}:ro")),
-            HomeMount::None => {}
-        }
-        for m in &self.mounts {
-            push("--volume", m.to_string());
-        }
-        for m in automounts {
-            push("--volume", m.to_string());
-        }
-        for p in &self.publish {
-            push("--publish", p.to_string());
-        }
-        if let Some(n) = &self.network {
-            push("--network", n.clone());
-        }
-        push("--cpus", self.cpus.unwrap_or(ctx.cpus).to_string());
-        push(
-            "--memory",
-            self.memory.clone().unwrap_or_else(|| ctx.memory.clone()),
-        );
-        // `container` auto-enables Rosetta when the platform is amd64
-        // on an arm64 host — no `--rosetta` needed (and it would error
-        // on a non-arm64 host).
-        push("--arch", self.arch.as_str().into());
-        push("--cap-add", "ALL".into());
-        push("--masked-path", "NONE".into());
-        push("--read-only-path", "NONE".into());
-        for (k, v) in [
-            ("CONTAINER_MACHINE_ID", self.name.clone()),
-            ("CONTAINER_USER", self.user.name.clone()),
-            ("CONTAINER_UID", self.user.uid.to_string()),
-            ("CONTAINER_GID", self.user.gid.to_string()),
-            ("CONTAINER_HOME", self.user.guest_home()),
-        ] {
-            push("--env", format!("{k}={v}"));
-        }
-        if self.admin && self.admin_grant {
-            push("--env", "CONTAINER_ADMIN=1".into());
-        }
-        // The honored guest-side features — `init` treats an absent or
-        // empty list as "never open the file", so distros that opted
-        // out emit nothing and read nothing.
-        let guest_feats = self.wsl_conf.difference(WslConf::AUTOMOUNT);
-        if !guest_feats.is_empty() {
-            push("--env", format!("CONTAINER_WSL_CONF={guest_feats}"));
-        }
-        if self.ssh {
-            a.push("--ssh".into());
-        }
-        a.push(self.image.clone());
-        a
+        crate::runtime::apple_create_args(
+            &self.runtime_container_spec(ctx, runtime_id, assets_dir, host_home, automounts),
+        )
     }
 }
 
@@ -661,10 +652,9 @@ impl DistroSpec {
         // labels can't carry `explicit`/`source` intent.
         let recorded = JournalSpec {
             name,
-            image: cfg
-                .image
-                .as_ref()
-                .map(|i| i.reference.clone())
+            image: label_lookup(&cfg.labels, LABEL_IMAGE)
+                .cloned()
+                .or_else(|| cfg.image.as_ref().map(|i| i.reference.clone()))
                 .unwrap_or_default(),
             // The running container's platform is the arch's recorded
             // truth — a spec reconstructed from it keeps it.

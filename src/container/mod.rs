@@ -18,7 +18,7 @@ use std::env;
 use std::fs::{self};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub use guest_env::{GuestEnv, looks_secret};
@@ -35,15 +35,7 @@ pub use types::{
 /// All images as `container image list --format json` reports them —
 /// `None` when the listing can't be fetched or parsed.
 pub fn list_images() -> Option<Vec<ImageListEntry>> {
-    let out = container_cmd()
-        .args(["image", "list", "--format", "json"])
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    serde_json::from_slice(&out.stdout).ok()
+    crate::runtime::runtime().ok()?.list_images()
 }
 
 /// Where apple/container's installer puts the CLI (per its docs and
@@ -90,9 +82,9 @@ pub fn container_cmd() -> Command {
     Command::new(cli_override().unwrap_or_else(|| container_binary().into()))
 }
 
-// Upstream-release facts (install-offer pin, verified minors) and the
-// daemon's own version live in `upstream` — re-exported here so the
-// `container::` paths callers already use stay stable.
+// Apple `container` release facts (install-offer pin, verified minors)
+// and the daemon's own version live in `upstream` — re-exported here so
+// the `container::` paths callers already use stay stable.
 pub(crate) use upstream::{
     PINNED_CONTAINER_VERSION, app_root, system_running, warn_unverified_version,
 };
@@ -255,7 +247,7 @@ pub fn json_output<T: DeserializeOwned>(args: &[&str]) -> Result<T> {
 
 /// All containers, running or not.
 pub fn list_containers() -> Result<Vec<ContainerInfo>> {
-    json_output(&["list", "--all", "--format", "json"])
+    crate::runtime::runtime()?.list_containers()
 }
 
 /// Check a machine/distro name: lowercase DNS-style (`[a-z0-9-]`, not

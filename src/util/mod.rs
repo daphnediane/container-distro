@@ -5,8 +5,9 @@
  */
 
 //! Small self-contained utilities: table rendering, the OCI layout
-//! writer, and the TCP port forwarder.
+//! writer, version comparison, and the TCP port forwarder.
 
 pub mod forward;
 pub mod oci;
 pub mod table;
+pub mod version;

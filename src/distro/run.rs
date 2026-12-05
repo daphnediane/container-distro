@@ -10,7 +10,7 @@ use super::create::ensure_running;
 use super::host::host_home;
 use super::journal::read_journal;
 use super::resolve;
-use crate::container::{self, GuestEnv, container_cmd, ensure_started};
+use crate::container::{self, GuestEnv};
 use crate::distro::spec::{INIT_DIR, ResolvedSpec};
 use anyhow::Result;
 use std::env;
@@ -44,7 +44,7 @@ pub struct RunOpts {
 /// Unlike `container machine run`, `container exec` takes an argv vector,
 /// so commands arrive exactly as given (no shell re-evaluation).
 pub fn run_command(o: RunOpts) -> Result<Command> {
-    ensure_started()?;
+    super::ensure_runtime_ready()?;
     if let Some(u) = &o.user {
         container::validate_user(u)?;
     }
@@ -54,25 +54,24 @@ pub fn run_command(o: RunOpts) -> Result<Command> {
     let spec = read_journal(&name)?;
     let me = &spec.user;
 
-    let mut cmd = container_cmd();
-    cmd.args(["exec", "-i"]);
-    if io::stdin().is_terminal() && io::stdout().is_terminal() {
-        cmd.arg("-t");
-    }
-    if o.root {
-        cmd.args(["--user", "0:0"]);
+    let mut environment = GuestEnv {
+        vars: Vec::new(),
+        files: o.env.files.clone(),
+    };
+    let user = if o.root {
+        Some("0:0".to_string())
     } else if let Some(u) = &o.user {
-        cmd.args(["--user", u]);
+        Some(u.clone())
     } else {
-        cmd.arg("--user").arg(format!("{}:{}", me.uid, me.gid));
         for (k, v) in [
             ("HOME", me.guest_home()),
             ("USER", me.name.clone()),
             ("LOGNAME", me.name.clone()),
         ] {
-            cmd.arg("--env").arg(format!("{k}={v}"));
+            environment.vars.push(format!("{k}={v}"));
         }
-    }
+        Some(format!("{}:{}", me.uid, me.gid))
+    };
     let r = spec.resolve().0;
     // `~`/`~/x` name the *effective* user's guest home: the default
     // user's and root's (`/root`) are known without asking, anything
@@ -106,19 +105,28 @@ pub fn run_command(o: RunOpts) -> Result<Command> {
         Some(w) => w.to_string(),
         None => default_workdir(&r, &home),
     };
-    cmd.args(["--workdir", &workdir]);
     if let Ok(term) = env::var("TERM") {
-        cmd.arg("--env").arg(format!("TERM={term}"));
+        environment.vars.push(format!("TERM={term}"));
     }
-    o.env.push_args(&mut cmd, "--env");
-    cmd.arg(info.id());
+    environment.vars.extend(o.env.vars.iter().cloned());
     let init = format!("{INIT_DIR}/init");
-    if o.command.is_empty() {
-        cmd.arg(&init).arg(if o.no_login { "-s" } else { "-l" });
+    let command = if o.command.is_empty() {
+        vec![init, if o.no_login { "-s" } else { "-l" }.to_string()]
     } else if o.shell {
-        cmd.arg(&init).arg("-c").args(&o.command);
+        let mut command = vec![init, "-c".to_string()];
+        command.extend(o.command.iter().cloned());
+        command
     } else {
-        cmd.args(&o.command);
-    }
-    Ok(cmd)
+        o.command.clone()
+    };
+    let request = crate::runtime::ExecRequest {
+        container_id: info.id().to_string(),
+        user,
+        workdir: Some(workdir),
+        environment,
+        command,
+        interactive: true,
+        tty: io::stdin().is_terminal() && io::stdout().is_terminal(),
+    };
+    crate::runtime::runtime()?.exec_command(&request)
 }

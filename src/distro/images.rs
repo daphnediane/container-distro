@@ -6,17 +6,22 @@
 
 //! Image refs we tag for snapshots and imports, and their cleanup.
 
-use super::run_container_quiet;
-use crate::container::{self, container_cmd};
+use crate::container;
 use crate::distro::spec::{Arch, LABEL_DISTRO};
 use crate::naming::label_lookup;
 use crate::util::oci;
 use anyhow::Result;
 use std::path::Path;
-use std::process::Stdio;
 
 pub(super) fn snapshot_repo(name: &str) -> String {
     format!("local/distro-{name}")
+}
+
+/// The mutable-rootfs snapshot tag used by runtimes without a
+/// caller-managed external rootfs file. The `snapshot_repo` prefix means
+/// ordinary distro image cleanup already owns it.
+pub(super) fn rootfs_snapshot_ref(name: &str) -> String {
+    format!("{}:rootfs", snapshot_repo(name))
 }
 
 /// Whether the image belongs to distro `name`: the `distro` label
@@ -95,18 +100,16 @@ pub(super) fn imported_ref_sha(reference: &str) -> Option<&str> {
 
 /// `container image tag` — a new reference on an existing image.
 pub(super) fn tag_image(source: &str, target: &str) -> Result<()> {
-    run_container_quiet(&["image", "tag", source, target])
+    crate::runtime::runtime()?.tag_image(source, target)
 }
 
 /// Untag `reference`: `image delete` removes just that state entry —
 /// other tags of the same image, and its blobs while any tag remains,
 /// are untouched. Best-effort.
 pub(super) fn untag_image(reference: &str) {
-    let _ = container_cmd()
-        .args(["image", "delete", reference])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
+    if let Ok(runtime) = crate::runtime::runtime() {
+        runtime.untag_image(reference);
+    }
 }
 
 /// Whether `reference` already names a local image. A listing failure

@@ -195,7 +195,7 @@ pub enum ArgvMode {
 /// `machine run` always passes its arguments through the guest's
 /// `$SHELL -c "$*"` (apple/container#1954), so [`ArgvMode::Exact`]
 /// single-quotes each argument to make that evaluation a no-op. Drop the
-/// quoting if upstream grows an argv-preserving mode.
+/// quoting if Apple `container` grows an argv-preserving mode.
 ///
 /// `-i` is always passed: without it the guest sees EOF on stdin, so
 /// piped input would silently vanish.
