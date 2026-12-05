@@ -21,10 +21,9 @@ the optional `container` installer.
 On the supported Apple backend, guests are lightweight VMs via Apple
 Containerization, so the VM boundary does real work -- but virtiofs
 shares, published ports, and the forwarded SSH agent are deliberate
-holes punched through it. The experimental Docker backend on
-`feature/oci-runtime` uses ordinary shared-kernel containers instead;
-that backend is dev-gated and must not inherit the same isolation
-language.
+holes punched through it. The experimental Docker backend uses
+ordinary shared-kernel containers instead; that backend is dev-gated
+and must not inherit the same isolation language.
 
 The frame to keep in mind: **a machine or distro is not a sandbox for
 untrusted code -- it is a second login session for the same user.** Code
@@ -400,14 +399,15 @@ admin authentication Installer.app collects.
   and only empty dirs. Installing our files into
   `libexec/container-plugins/` before `container` exists is inert --
   nothing scans that dir until Apple's pkg lands.
-- **Residuals:** unsigned until a Developer ID exists, so installing
-  means bypassing Gatekeeper (`sudo installer -pkg` or right-click →
-  Open) -- a user step, like trusting the repo. `cargo binstall`
-  tarballs skip quarantine entirely (CLI downloads carry no quarantine
-  xattr) -- same trust level as `cargo install` compiling the source it
-  was pointed at. Once signed: binaries get hardened runtime, the pkg a
-  Developer ID Installer signature, and notarization + stapling gate
-  both ([packaging]).
+- **Residuals:** CI artifacts remain unsigned and carry `-unsigned`
+  names; installing one means bypassing Gatekeeper (`sudo installer
+  -pkg` or right-click → Open) -- a user step, like trusting the repo.
+  Published releases normally replace those with signed artifacts:
+  binaries get hardened runtime, the pkg a Developer ID Installer
+  signature, and notarization + stapling gate both ([packaging]).
+  `cargo binstall` tarballs skip quarantine entirely (CLI downloads
+  carry no quarantine xattr) -- same trust level as `cargo install`
+  compiling the source it was pointed at.
 
 ### T10. Self-update fetches and installs a root-requiring pkg
 
@@ -523,14 +523,24 @@ preference stores a package shouldn't normally reach.
   is package opt-out, not a boundary: the conf is honored even for
   ad-hoc imports because it only *suppresses* host writes.
 
-### T13. Host file access runs a root file server in the guest ([#27])
+### T13. Planned host file access runs a root file server in the guest ([#27])
 
-`container distro fs` (and, later, the FSKit volume) reads and
-writes a distro's whole root filesystem through `distrofs`, a server
-started on demand as **guest root** and reached through a
-`--publish-socket` relay that every distro with `files` on carries
-([host-file-access]). As designed, `fs get` hands the host user any guest
-file, `/etc/shadow` included — the same reach as `container distro
+**1.0 status: not shipped.** `--files` only records intent for the
+planned integration; no supported `container distro fs` command or relay
+ships in 1.0. The implementation direction has also moved:
+container-mount (formerly distrofs) now owns the server, client,
+protocol, and an early-alpha FSKit front end. The distrofs-specific
+`--publish-socket` design below is retained as the original risk
+analysis, not as the 2.0 implementation plan. Before any container-mount
+integration ships, re-evaluate this entry against the actual transport,
+FSKit volume, and agent surface ([#27]).
+
+As originally designed, `container distro fs` (and, later, the FSKit
+volume) would read and write a distro's whole root filesystem through
+`distrofs`, a server started on demand as **guest root** and reached
+through a `--publish-socket` relay that every distro with `files` on
+carries ([host-file-access]). `fs get` would hand the host user any
+guest file, `/etc/shadow` included — the same reach as `container distro
 run --root` or `container cp`, which that user already has.
 
 - **Accepted because:** it's the `\\wsl$` feature, and it adds no
@@ -705,9 +715,9 @@ secrets should never ride `-e`/positional args either.
 
 ### T15. Experimental Docker runtime weakens isolation and share semantics
 
-The `feature/oci-runtime` Docker backend is an explicit `--dev`
-experiment, not a supported backend. Its containers share the Docker
-VM/host kernel rather than running one lightweight VM per distro.
+The experimental Docker backend is an explicit `--dev` experiment, not
+a supported backend. Its containers share the Docker VM/host kernel
+rather than running one lightweight VM per distro.
 Users should treat those containers as able to perform the same kinds
 of actions as the invoking host user over resources explicitly shared
 with them; the backend never claims a strong host-isolation boundary.

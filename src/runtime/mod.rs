@@ -33,9 +33,8 @@ pub(crate) use apple::create_args as apple_create_args;
 static APPLE_RUNTIME: AppleContainerRuntime = AppleContainerRuntime;
 static DOCKER_RUNTIME: DockerCliRuntime = DockerCliRuntime;
 
-/// The selected runtime backend. Docker is not selectable yet; the
-/// selector exists now so backend choice is explicit and dev-gated when
-/// the experimental implementation lands.
+/// The selected runtime backend. Docker is dev-gated while the
+/// experimental implementation is evaluated.
 fn backend() -> Result<RuntimeBackend> {
     let Ok(value) = env::var("CONTAINER_DISTRO_RUNTIME") else {
         return Ok(RuntimeBackend::AppleContainer);
