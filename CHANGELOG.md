@@ -8,7 +8,16 @@ entries directly. At release time the `-dev` heading is renamed to
 `## X.Y.Z -- YYYY-MM-DD` and audited against the commit log -- see
 docs/design/release.md.
 
-## 1.0.0-dev
+## 1.0.0 -- 2026-12-05
+
+### Highlights
+
+- **First stable-interface release**: `cm` and `container distro`
+  move under the normal SemVer compatibility contract after the final
+  T1-T15 threat-model re-evaluation.
+- **Secrets can be delivered per session** through `--secret` and
+  stored definitions without putting values on a command line, in an
+  environment, or on the distro's disk.
 
 ### Added
 
@@ -32,6 +41,13 @@ docs/design/release.md.
   `--no-auto-secrets` skips both for one session. Changing definitions
   never restarts the distro. Stored `file:` sources are read without
   following symlinks.
+- **Experimental Docker backend plumbing for development** — behind
+  `--dev`, `CONTAINER_DISTRO_RUNTIME=docker` selects the Docker CLI
+  backend for the subset its capability checks accept. This is
+  unsupported and not part of the stable interface: Docker containers
+  share a kernel and use bind mounts rather than per-container VMs and
+  virtiofs, and unsupported semantics such as SSH agent forwarding and
+  guest mount options fail closed.
 
 ### Fixed
 
