@@ -187,6 +187,20 @@ enable them — see `.devin/rules/security.md`. Currently gated:
   `engine-apple-swift`); an unavailable or unknown explicit value fails
   rather than silently falling back. Ignored values warn once.
 
+  Example for the pure-Rust XPC backend:
+
+  ```bash
+  cargo build --features engine-apple-xpc
+  CONTAINER_DISTRO_ENGINE=apple-xpc cargo run --features engine-apple-xpc -- --dev list
+  ```
+
+  `apple-xpc` pins the API server to Apple's signed release build and
+  therefore fails closed against a self-built apiserver. It currently uses
+  synchronous XPC with no request timeout or cancellation, does not
+  reproduce upstream's pipe-copying stdio or signal forwarding, and is
+  pinned by inspection to the `container` 1.7.1 wire schema. Those are
+  experiment limitations, not production semantics.
+
 ## Releases
 
 `cargo release` driven, `vX.Y.Z` tags plus `release/X.Y` maintenance

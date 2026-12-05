@@ -30,7 +30,7 @@ exclude = [
 [features]
 default = []
 # Experimental backend: pure-Rust XPC client for apple/container.
-engine-apple-xpc = []
+engine-apple-xpc = ["dep:block2"]
 # Experimental backend: Swift ContainerAPIClient bridge.
 engine-apple-swift = []
 
@@ -78,3 +78,6 @@ bin-dir = "{ name }-{ target }-v{ version }/{ bin }{ binary-ext }"
 lto = true
 codegen-units = 1
 strip = "symbols"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = { version = "0.6", optional = true }

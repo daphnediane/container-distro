@@ -80,7 +80,10 @@ re-verify on each `container` release -- see container-internals.md.
   definitions are in the open source, but the message schema is an
   implementation detail, not a documented contract. Trading the stable
   CLI surface for an undocumented wire format is the wrong direction
-  for a compat shim whose job is being boring and dependable.
+  for a compat shim whose job is being boring and dependable. The
+  `feature/container-engine` branch deliberately prototypes this rung
+  anyway — as measured experiment evidence for a backend abstraction,
+  not as a reversal of this rejection.
 - **L2 -- Swift client libraries behind a C shim.** The best next rung
   *if one is ever needed*: `MachineAPIClient`/`ContainerAPIClient` are
   exported products, so a small Swift dylib could expose a handful of

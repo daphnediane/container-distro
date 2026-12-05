@@ -11,6 +11,8 @@
 //! trait surface is deliberately limited to the distro lifecycle operations
 //! the experiment converts first.
 
+#[cfg(feature = "engine-apple-xpc")]
+mod apple_xpc;
 mod cli;
 
 use crate::container::ContainerInfo;

@@ -1,0 +1,35 @@
+{
+  "configuration": {
+    "id": "fixture-id",
+    "creationDate": 818046434.0,
+    "image": {"reference": "fixture/image:latest"},
+    "initProcess": {
+      "executable": "/sbin/init",
+      "arguments": [],
+      "environment": ["PATH=/bin"],
+      "workingDirectory": "/",
+      "terminal": false,
+      "user": {"id": {"uid": 0, "gid": 0}},
+      "supplementalGroups": [],
+      "rlimits": []
+    },
+    "labels": {},
+    "mounts": [],
+    "networks": [],
+    "platform": {"os": "linux", "architecture": "arm64"},
+    "publishedPorts": [],
+    "rosetta": false,
+    "ssh": false
+  },
+  "status": "running",
+  "networks": [
+    {
+      "network": "default",
+      "hostname": "fixture-id",
+      "ipv4Address": "192.168.64.30/24",
+      "ipv4Gateway": "192.168.64.1",
+      "mtu": 1280
+    }
+  ],
+  "startedDate": 818046515.0
+}

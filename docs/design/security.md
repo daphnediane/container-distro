@@ -640,6 +640,33 @@ secrets should never ride `-e`/positional args either.
   the guest) or file delivery into a `0600` guest path; neither has a
   `cm` affordance yet beyond `--env-file <(…)` for the delivery half.
 
+### T15. The experimental XPC backend reimplements an undocumented schema
+
+The `engine-apple-xpc` proof of concept bypasses the stable CLI for the
+small lifecycle subset and reimplements `container-apiserver`'s wire
+format directly in Rust. That schema is an upstream implementation
+detail, so a future `container` release can change it without violating
+its CLI compatibility contract. The FFI layer is also synchronous: no
+request timeout, cancellation, pipe-copying stdio, or signal forwarding
+yet.
+
+- **Accepted because:** this is a compile-time, dev-mode experiment for
+  measuring whether a backend abstraction is viable; it is never enabled
+  by default and is not a production support commitment.
+- **Mitigations that exist:** the backend is compiled only with
+  `engine-apple-xpc`, selected only by `CONTAINER_DISTRO_ENGINE` together
+  with an explicit `--dev`, and emits an activation note. Its connection
+  pins the apiserver to Apple's signed release identity/team before any
+  request is sent, and the apiserver itself still enforces same-user
+  requests. The wire adapter is isolated and fixture-tested; unknown
+  process-configuration fields are preserved rather than reimplemented.
+- **Residuals:** schema drift can produce wrong behavior, not just a
+  clean error. The signature pin fails closed against a self-built
+  apiserver even when `CONTAINER_CLI` would let the CLI backend use one.
+  Direct host stdout/stderr fd passing and absent signal forwarding are
+  behavior gaps from the CLI. A real migration would need versioned
+  schema verification and async cancellation/timeout semantics.
+
 ## Restricted distros
 
 The user-facing description of `--restricted` -- what it sets and what
