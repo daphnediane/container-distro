@@ -107,6 +107,45 @@ re-verify on each `container` release -- see container-internals.md.
   a library call since exec preserves signal/window-size handling for
   free. Only worth it as a means to L2/L3, never as a goal.
 
+## Eventual migration shape: a CLI-fallback hybrid
+
+The `feature/container-engine` experiment deliberately starts narrower
+than this: its initial trait covers only list, start, stop, delete, and
+noninteractive provisioning exec, and every other operation remains an
+explicit CLI call outside the trait. That keeps the first comparison
+clean — `apple-xpc` really means XPC for every converted operation.
+
+If the experiment justifies migration, the longer-term shape should be
+different: `ContainerEngine` should become the inventory of every
+container-domain API surface this project depends on — lifecycle,
+creation, image preparation, inspect/copy/export, and the several exec
+variants — even before any non-CLI backend implements all of it.
+Embedding that inventory in one interface is valuable design knowledge:
+it makes the real dependency surface visible instead of leaving it
+distributed across ad-hoc subprocess construction.
+
+In that migration shape:
+
+- `CliEngine` is the complete reference implementation.
+- an experimental backend implements only validated operations;
+- a hybrid adapter delegates those operations to the experiment and
+  falls back to `CliEngine` for the rest;
+- fallback use is explicit in logs or capability reporting, so bug
+  reports and performance measurements do not silently mix transports;
+- interactive/TTY exec remains a separately modeled operation because
+  `exec()` passthrough has semantics a normal request/response API may
+  not reproduce; and
+- `container machine` and `container system` management stay outside
+  the portable engine interface — docker/podman have no `machine`
+  subcommand, so those operations remain Apple-specific composition.
+
+The fallback is a migration mechanism, not the final backend contract.
+A docker/podman implementation must implement the portable surface
+itself or fail unsupported operations clearly; it must not inherit the
+Apple CLI by accident. Rust has no implementation inheritance, so this
+would be composition or carefully-scoped trait defaults, not literally
+subclassing `CliEngine`.
+
 ## When we'd revisit
 
 Only if a limitation makes the current architecture impossible:
