@@ -10,6 +10,12 @@ docs/design/release.md.
 
 ## 0.11.0-dev
 
+### Fixed
+
+- **Prerelease version ordering handles multi-digit numeric components** —
+  explicit prerelease update tags now order `rc.10` after `rc.2` instead of
+  using lexical string order.
+
 ## 0.10.0 -- 2026-12-03
 
 ### Highlights
