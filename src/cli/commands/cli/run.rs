@@ -35,6 +35,9 @@ pub(super) fn run_in_target(args: &Args) -> Result<ExitCode> {
     let env = guest_env(args);
     env.warn_secrets("cm");
     match target(args.distribution.as_deref(), args.backend())? {
+        Target::Machine(_) if !args.secret.is_empty() || args.no_auto_secrets => {
+            bail!("--secret and --no-auto-secrets are supported for distros only")
+        }
         Target::Machine(m) => run_in_machine(args, &env, m.as_deref()),
         Target::Distro(d) => run_in_distro(args, env, d),
     }
@@ -128,6 +131,9 @@ fn run_in_distro(args: &Args, env: GuestEnv, name: String) -> Result<ExitCode> {
         shell: argv_mode(args) == ArgvMode::Shell && !args.command.is_empty(),
         no_login: args.shell_type == Some(ShellType::Standard),
         command: args.command.clone(),
+        secrets: distro::parse_requests(&args.secret)?,
+        no_auto_secrets: args.no_auto_secrets,
+        profile_launch: false,
     })?;
     Err(anyhow::Error::from(cmd.exec()).context("failed to exec `container exec`"))
 }

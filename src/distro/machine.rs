@@ -284,6 +284,7 @@ pub(super) fn spec_from_machine(
         source,
         admin_grant: false,
         origin: None,
+        secrets: opts.secret_defs()?,
     };
     let (resolved, warnings) = spec.resolve();
     for w in warnings {
@@ -390,6 +391,9 @@ pub(super) fn reject_machine_opts(opts: &CreateOptions) -> Result<()> {
     }
     if opts.files || opts.no_files {
         bad.push("--files/--no-files");
+    }
+    if !opts.secret.is_empty() || !opts.auto_secret.is_empty() || !opts.terminal_secret.is_empty() {
+        bad.push("--secret/--auto-secret/--terminal-secret");
     }
     // `--ignore-wsl-conf` is fine — a machine never honors the file
     // anyway, so ignoring it asks for nothing the machine doesn't do.

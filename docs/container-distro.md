@@ -143,6 +143,9 @@ from the image.
 | `--set-default`                                | Make this the default distro (automatic when nothing is)                                                                                |
 | `--terminal-profile` / `--no-terminal-profile` | Generate the `.terminal` launcher + iTerm2 dynamic profile (default: on; packaged `wsl-distribution.conf` can opt out) -- journaled pin |
 | `--force`                                      | Allow the name of an existing `container machine` -- see below                                                                          |
+| `--secret`                                     | `NAME=SOURCE` define a secret sessions can ask for by name -- the reference is journaled, never the value (repeatable)                  |
+| `--auto-secret`                                | `NAME[=SOURCE]` deliver to every session; `=SOURCE` also defines it (repeatable)                                                        |
+| `--terminal-secret`                            | `NAME[=SOURCE]` deliver to Terminal-profile launches; `=SOURCE` also defines it (repeatable)                                            |
 
 Creating a distro named after an existing `container machine` is
 **refused** without `--force`: `cm` resolves a shared name to the
@@ -202,23 +205,28 @@ The honored features:
 Run a command or interactive shell in a distro, booting it if needed.
 Uses `container exec`, so argv is exact -- nothing is re-split.
 
-| Option          | Description                                                                       |
-| --------------- | --------------------------------------------------------------------------------- |
-| `-n, --name`    | Distro (default distro if omitted)                                                |
-| `-u, --user`    | User (name or `uid[:gid]`); default: your account                                 |
-| `--root`        | Run as root                                                                       |
-| `-w, --workdir` | Guest working dir (default: cwd if it's under a shared path, else the guest home) |
-| `-e, --env`     | `KEY=VALUE` (or `KEY` to inherit), repeatable                                     |
-| `--env-file`    | File of `KEY=VALUE` lines, repeatable                                             |
-| `--shell`       | Run the command line through the user's shell (`$SHELL -c`)                       |
-| `--no-login`    | Interactive shell is non-login                                                    |
-| `CMD...`        | Command (default: a login shell)                                                  |
+| Option              | Description                                                                       |
+| ------------------- | --------------------------------------------------------------------------------- |
+| `-n, --name`        | Distro (default distro if omitted)                                                |
+| `-u, --user`        | User (name or `uid[:gid]`); default: your account                                 |
+| `--root`            | Run as root                                                                       |
+| `-w, --workdir`     | Guest working dir (default: cwd if it's under a shared path, else the guest home) |
+| `-e, --env`         | `KEY=VALUE` (or `KEY` to inherit), repeatable                                     |
+| `--env-file`        | File of `KEY=VALUE` lines, repeatable                                             |
+| `--secret`          | `NAME[=SOURCE]`: per-session `0600` file, command gets `NAME_FILE`, repeatable    |
+| `--no-auto-secrets` | Skip the distro's auto (and Terminal) secrets this session                        |
+| `--shell`           | Run the command line through the user's shell (`$SHELL -c`)                       |
+| `--no-login`        | Interactive shell is non-login                                                    |
+| `CMD...`            | Command (default: a login shell)                                                  |
 
 `--env KEY` and `--env-file` are resolved by the `container` CLI, so
 values never appear on a command line; a literal `--env KEY=VALUE`
-does, and `run` warns interactively when it looks like a credential. See
-[cm.md](cm.md#passing-secrets) for the Keychain recipe and the guest-side
-caveats.
+does, and `run` warns interactively when it looks like a credential.
+`--secret` keeps the value out of the guest environment too -- see
+[cm.md](cm.md#passing-secrets) for sources, the Keychain recipe, and the
+guest-side caveats. A bare `--secret NAME` uses the distro's own
+definition of `NAME` (`create`/`set --secret NAME=SOURCE`) when it has
+one, else `$NAME` -- see [stored definitions](cm.md#stored-secret-definitions).
 
 ### `list` (alias `ls`)
 
@@ -348,6 +356,10 @@ serializing `set` against start/delete.
 | `--rm-volume`                                  | `DST` remove the mount at that guest path                                                                                          |
 | `--publish`                                    | Add a published port (replaces one on the same host port)                                                                          |
 | `--unpublish`                                  | `HOST_PORT` stop publishing that host port                                                                                         |
+| `--secret`                                     | `NAME=SOURCE` define a secret, or change its source (delivery flags kept)                                                          |
+| `--remove-secret`                              | `NAME` remove a secret definition                                                                                                  |
+| `--auto-secret` / `--no-auto-secret`           | `NAME[=SOURCE]` deliver it to every session (`=SOURCE` also defines), or stop                                                      |
+| `--terminal-secret` / `--no-terminal-secret`   | `NAME[=SOURCE]` deliver it to Terminal launches (`=SOURCE` also defines), or stop                                                  |
 
 Options are tracked as **explicit pins** versus **derived** values: a
 flag you pass on `create` or `set` is pinned and survives `set
@@ -363,6 +375,8 @@ the preset).
 
 A **never-booted** distro has no `rootfs.ext4` yet — the disk
 materializes on first boot, so `set` just rewrites the journal.
+So does a `set` that only changes **secret definitions**: they shape
+sessions, not the container, so a running distro keeps running.
 
 #### Interrupted `set` recovery
 

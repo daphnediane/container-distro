@@ -74,6 +74,9 @@ pub(super) fn install(opts: &InstallOpts) -> Result<ExitCode> {
         terminal_profile: opts.terminal_profile || opts.terminal,
         no_terminal_profile: opts.no_terminal_profile,
         will_open_terminal: opts.terminal,
+        secret: opts.secrets.clone(),
+        auto_secret: opts.auto_secrets.clone(),
+        terminal_secret: opts.terminal_secrets.clone(),
         ..CreateOptions::default()
     };
     if let InstallSource::File(file) = &opts.source {

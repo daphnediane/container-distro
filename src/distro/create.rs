@@ -18,6 +18,7 @@ use super::journal::{
 use super::names::{bail_if_staged, bail_machine_shadow};
 use super::{find, iso_now};
 use crate::container::{self, ContainerInfo, default_machine_name, validate_name};
+use crate::distro::secrets::{SecretDef, SecretEdits};
 use crate::distro::spec::{
     Arch, Automount, ConfList, DistroOrigin, DistroSpec, HomeMount, HostUser, INIT_DIR, Intent,
     MountSpec, OriginSource, Preset, PublishSpec, ResolveCtx, ResolvedSpec, SpecChanges,
@@ -171,6 +172,23 @@ pub struct CreateOptions {
     #[arg(long)]
     pub no_files: bool,
 
+    /// Define a secret the distro's sessions can ask for by name
+    /// (`run --secret NAME`): NAME=env:VAR, NAME=file:PATH, or
+    /// NAME=keychain:SERVICE. Only the reference is stored, never the
+    /// value (repeatable)
+    #[arg(long = "secret", value_name = "NAME=SOURCE")]
+    pub secret: Vec<String>,
+
+    /// Deliver secret NAME to every session; NAME=SOURCE also defines
+    /// it (repeatable)
+    #[arg(long = "auto-secret", value_name = "NAME[=SOURCE]")]
+    pub auto_secret: Vec<String>,
+
+    /// Deliver secret NAME to Terminal-profile launches; NAME=SOURCE
+    /// also defines it (repeatable)
+    #[arg(long = "terminal-secret", value_name = "NAME[=SOURCE]")]
+    pub terminal_secret: Vec<String>,
+
     /// The caller opens the profile in Terminal.app right after
     /// create (`cm --install --terminal`): that open *is* the import,
     /// and its window must run the real launcher — not the
@@ -193,6 +211,16 @@ impl CreateOptions {
                 Preset::Default
             }
         })
+    }
+
+    /// The secret definitions `--secret`/`--auto-secret`/
+    /// `--terminal-secret` describe, normalized for the journal.
+    pub fn secret_defs(&self) -> Result<Vec<SecretDef>> {
+        let edits =
+            SecretEdits::from_flags(&self.secret, &self.auto_secret, &self.terminal_secret)?;
+        let mut defs = Vec::new();
+        edits.apply(&mut defs)?;
+        Ok(defs)
     }
 }
 
@@ -312,6 +340,7 @@ fn options_spec(opts: &CreateOptions, source: &Intent) -> DistroSpec {
         source: source.clone(),
         admin_grant: false,
         origin: None,
+        secrets: Vec::new(),
     }
 }
 
@@ -383,6 +412,7 @@ pub(super) fn build_spec(
     spec.name = name;
     spec.image = image;
     spec.user = host_user()?;
+    spec.secrets = opts.secret_defs()?;
     let (resolved, warnings) = spec.resolve();
     for w in warnings {
         eprintln!("container-distro: {w}");

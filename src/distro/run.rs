@@ -6,10 +6,12 @@
 
 //! `run`: `container exec` into a distro.
 
+use super::adopt::ensure_journal;
 use super::create::ensure_running;
 use super::host::host_home;
 use super::journal::read_journal;
 use super::resolve;
+use super::secrets::{self, SecretRequest};
 use crate::container::{self, GuestEnv};
 use crate::distro::spec::{INIT_DIR, ResolvedSpec};
 use anyhow::Result;
@@ -36,6 +38,13 @@ pub struct RunOpts {
     pub shell: bool,
     pub no_login: bool,
     pub command: Vec<String>,
+    /// `--secret` requests for this session (see [`super::secrets`]).
+    pub secrets: Vec<SecretRequest>,
+    /// Skip the distro's `auto`/`terminal` secrets this session.
+    pub no_auto_secrets: bool,
+    /// Launched from the distro's Terminal profile: its `terminal`
+    /// secrets are delivered too.
+    pub profile_launch: bool,
 }
 
 /// Build the `container exec` command that runs `o` in its distro,
@@ -49,6 +58,16 @@ pub fn run_command(o: RunOpts) -> Result<Command> {
         container::validate_user(u)?;
     }
     let name = resolve(o.name)?;
+    // Read every secret before booting: a missing variable or a
+    // declined Keychain prompt fails fast, with nothing in the guest.
+    ensure_journal(&name)?;
+    let planned = secrets::plan(
+        &o.secrets,
+        &read_journal(&name)?.secrets,
+        o.profile_launch,
+        o.no_auto_secrets,
+    );
+    let secret_values = secrets::resolve_planned(&planned, "container-distro")?;
     let info = ensure_running(&name)?;
     let home = host_home()?;
     let spec = read_journal(&name)?;
@@ -119,6 +138,16 @@ pub fn run_command(o: RunOpts) -> Result<Command> {
     } else {
         o.command.clone()
     };
+    let runtime = crate::runtime::runtime()?;
+    let command = if secret_values.is_empty() {
+        command
+    } else {
+        let dir = secrets::deliver(runtime, info.id(), user.as_deref(), &secret_values)?;
+        environment
+            .vars
+            .extend(secrets::file_vars(&dir, &secret_values));
+        secrets::wrap_command(&dir, command)
+    };
     let request = crate::runtime::ExecRequest {
         container_id: info.id().to_string(),
         user,
@@ -128,5 +157,5 @@ pub fn run_command(o: RunOpts) -> Result<Command> {
         interactive: true,
         tty: io::stdin().is_terminal() && io::stdout().is_terminal(),
     };
-    crate::runtime::runtime()?.exec_command(&request)
+    runtime.exec_command(&request)
 }

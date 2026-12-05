@@ -272,6 +272,7 @@ dependencies = [
  "tar",
  "tempfile",
  "ureq",
+ "zeroize",
 ]
 
 [[package]]

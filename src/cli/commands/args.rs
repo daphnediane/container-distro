@@ -100,7 +100,7 @@ pub enum Command {
 
     /// Change cpus/memory/mounts/ports (recreates the container, keeping
     /// its filesystem)
-    Set(SetArgs),
+    Set(Box<SetArgs>),
 
     /// Regenerate the `.terminal` launchers and iTerm2 dynamic
     /// profiles for every distro — repairs files missing after an

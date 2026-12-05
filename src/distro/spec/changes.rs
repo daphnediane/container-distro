@@ -11,6 +11,7 @@ use super::intent::{Intent, Preset, ResetTarget};
 use super::options::{Automount, HomeMount};
 use super::shares::{MountSpec, PublishSpec};
 use super::wsl_conf::{ConfList, mode_from_flags};
+use crate::distro::secrets::SecretEdits;
 use anyhow::{Result, bail};
 
 /// Changes requested by `container distro set`.
@@ -54,11 +55,25 @@ pub struct SpecChanges {
     pub add_publish: Vec<PublishSpec>,
     /// Host ports to unpublish.
     pub remove_publish: Vec<u16>,
+    /// Secret definition edits — journal-only (see [`Self::secrets_only`]).
+    pub secrets: SecretEdits,
 }
 
 impl SpecChanges {
     pub fn is_empty(&self) -> bool {
         *self == SpecChanges::default()
+    }
+
+    /// Only secret definitions change: nothing the container is built
+    /// from moves, so `set` rewrites the journal without a restart.
+    #[must_use]
+    pub fn secrets_only(&self) -> bool {
+        !self.secrets.is_empty()
+            && *self
+                == SpecChanges {
+                    secrets: self.secrets.clone(),
+                    ..SpecChanges::default()
+                }
     }
 
     /// Apply to `spec` and re-resolve: preset and resets first (a
@@ -186,6 +201,7 @@ impl SpecChanges {
                 .retain(|x| !(x.host_port == p.host_port && x.proto == p.proto));
             s.publish.push(p.clone());
         }
+        self.secrets.apply(&mut s.secrets)?;
         Ok((s, warnings))
     }
 }
@@ -195,6 +211,30 @@ mod tests {
     use super::*;
 
     use super::super::test_support::{resolved, spec};
+
+    #[test]
+    fn secrets_only_changes() {
+        let secrets = SecretEdits {
+            define: vec!["A=env:B".parse().unwrap()],
+            ..SecretEdits::default()
+        };
+        let only = SpecChanges {
+            secrets: secrets.clone(),
+            ..SpecChanges::default()
+        };
+        assert!(only.secrets_only());
+        let (s, _) = only.apply(&spec()).unwrap();
+        assert_eq!(s.secrets.len(), 1);
+        assert!(
+            !SpecChanges {
+                cpus: Some(2),
+                secrets,
+                ..SpecChanges::default()
+            }
+            .secrets_only()
+        );
+        assert!(!SpecChanges::default().secrets_only());
+    }
 
     #[test]
     fn set_changes_apply() {

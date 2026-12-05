@@ -50,4 +50,5 @@ winapi
 wincon
 xorshift
 zeroize
+zeroizing
 zmij

@@ -43,6 +43,8 @@ tempfile = "3"
 # rustls-no-provider + _ring + platform-verifier: rustls backed by the
 # OS trust store (Security.framework on macOS) — no bundled webpki roots.
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "_ring", "platform-verifier", "gzip"] }
+# Wipes `--secret` values from memory once delivered.
+zeroize = "1"
 
 [dev-dependencies]
 proptest = "1.11"

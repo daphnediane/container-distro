@@ -48,6 +48,7 @@ pub(super) fn spec() -> DistroSpec {
         source: Intent::default(),
         admin_grant: false,
         origin: None,
+        secrets: Vec::new(),
     }
 }
 

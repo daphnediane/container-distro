@@ -632,13 +632,75 @@ secrets should never ride `-e`/positional args either.
   The T13 design uses the safer pattern: the distrofs
   token reaches the guest via inherited env, never argv, and is
   scrubbed from the server's environment at start.
-- **Residuals:** env is a weak secret channel by nature — in-guest it
+- **`--secret` ([#48]):** `cm --secret` / `distro run --secret
+  NAME[=env:|file:|keychain:]` takes the value out of every argv *and*
+  environment. The host reads it (Keychain via `security -w`, so only
+  the service name is on argv), keeps it in zeroized memory, and
+  streams it over `container exec -i` **stdin** -- never `-t`, so no
+  pty echo -- into `init --secret-put`, running as the session's own
+  user. It lands as a `0600` file in a `mktemp -d` (`0700`, random
+  name) under `/dev/shm`. The command gets only `NAME_FILE=<path>`.
+  Hardening, since `/dev/shm` is world-writable and guest output is
+  guest-controlled: `init` refuses unless `/dev/shm` is a tmpfs, so
+  nothing reaches the rootfs, where `export` or freed ext4 blocks
+  could keep it. Every directory the host names must be the exact
+  prefix plus one alphanumeric component, a real directory (not a
+  symlink), owned by the caller and mode `0700`. The host accepts only
+  that same shape back from `--secrets-new` before putting it on argv
+  or in the environment. `init --with-secrets` runs the command as a
+  child and removes the directory on exit, catching INT/TERM/HUP/QUIT
+  with a handler rather than ignoring them, so the child keeps default
+  signal behavior. A `SIGKILL` that skips the cleanup is swept by the
+  next `--secrets-new` as that uid (dead `.pid`, or no `.pid` and
+  older than ten minutes), and a stop wipes the tmpfs. Rejected
+  `--secret` arguments are never echoed: clap takes them as strings so
+  its "invalid value" message can't quote a pasted token. Host file
+  access (`container mount`) must not serve `/dev/shm` either; see
+  that project's mount-crossing policy.
+- **Stored definitions:** `create`/`import`/`cm --install`/`set
+  --secret NAME=SOURCE` journal a *reference*, never a value, and
+  delivery is on request: a session's bare `--secret NAME` resolves
+  the definition, and only definitions flagged `auto` (every session)
+  or `terminal` (Terminal-profile launches) go out unasked.
+  `run --no-auto-secrets` skips those for one session. A definition
+  is host-trusted input that steers a host-side read (an env var, a
+  file, a Keychain item) into the guest, so where it may come from is
+  the defense. It lives only in the `uchg`-locked `spec.json` (T6), is
+  never written to container labels or `export` archives, and is never
+  rebuilt by `adopt`/`from_container`. An imported archive, a
+  reconstructed container, or a guest write therefore can't plant a
+  reference that exfiltrates, say, `~/.ssh/id_ed25519` on the next
+  run. A `file:` definition is canonicalized while the user names it,
+  must be a regular file, and is read at run time by an `openat`
+  walk with `O_NOFOLLOW` at every component. A symlink planted later
+  (a guest with a rw share on the path) can't redirect the read; the
+  guest can only change the file's *content*, which it could already
+  read and write. Unresolvable `auto`/`terminal` definitions warn
+  (name and reference only) and are skipped, so a declined Keychain
+  prompt doesn't block a shell. A named request fails the run.
+  `migrate --out` warns that machines can't keep definitions.
+- **Residuals:** env is a weak secret channel by nature -- in-guest it
   is uid-/root-readable for the process's whole lifetime and beyond
   via children. The warning is a heuristic nudge, not a guard: a
-  secret under an innocuous name passes silently. Prefer credential
-  *forwarding* (the T2 ssh-agent pattern — the secret never enters
-  the guest) or file delivery into a `0600` guest path; neither has a
-  `cm` affordance yet beyond `--env-file <(…)` for the delivery half.
+  secret under an innocuous name passes silently. `--secret` files are
+  still readable by guest root (T3) and by every process of the
+  session's uid while the session runs -- and "runs" can outlive the
+  host client: if the `container exec` client dies by signal (killed,
+  or a Terminal window force-closed) rather than ending its input,
+  the guest process is left running unattached (upstream behavior,
+  as with `docker exec`), the wrapper never sees an exit, and the
+  directory lasts until that orphan exits or the distro stops. A
+  `cm` that stays the session's parent could clean up on
+  SIGHUP/SIGTERM (not SIGKILL) -- tracked in [#69]. `auto` definitions widen that
+  to every session, including ones started for an unrelated command;
+  keep them for credentials the distro uses routinely. An `env:`
+  definition reads whatever the *invoking* shell has under that name,
+  which differs between a terminal shell and a Terminal-profile
+  launch. Credential *forwarding* (the T2 ssh-agent pattern -- the
+  secret never enters the guest) stays stronger; it's tracked in
+  [#68]. It's blocked on transport: upstream's CLI exposes
+  host-to-guest socket relays only for `--ssh`, and the
+  `--publish-socket` relay is host-initiated by design (T13).
 
 
 ### T15. Experimental Docker runtime weakens isolation and share semantics
@@ -799,7 +861,7 @@ Each open gap adds attack surface; flagging the traps up front.
 4. Non-loopback `--publish` warning -- **done** (warn at create/set; a
    listening report at boot surfaces every published port)
 5. `cargo audit`/`cargo deny`; fuzz the `FromStr` parsers
-   (`MountSpec`, `PublishSpec`, `PortMapping`) -- **done**: proptest
+   (`MountSpec`, `PublishSpec`, `PortMapping`, `SecretSpec`) -- **done**: proptest
    targets run inside `cargo test` ([#17]), the audit/deny gate is
    scripted in `scripts/release-gate.sh` ([#16]), and CI automates
    both on push/PR plus a weekly advisory scan ([#12])
@@ -830,7 +892,10 @@ Each open gap adds attack surface; flagging the traps up front.
 [#27]: https://github.com/daphnediane/container-distro/issues/27
 [#34]: https://github.com/daphnediane/container-distro/issues/34
 [#44]: https://github.com/daphnediane/container-distro/issues/44
+[#48]: https://github.com/daphnediane/container-distro/issues/48
 [#49]: https://github.com/daphnediane/container-distro/issues/49
+[#68]: https://github.com/daphnediane/container-distro/issues/68
+[#69]: https://github.com/daphnediane/container-distro/issues/69
 [apple/container#2325]: https://github.com/apple/container/issues/2325
 [configuration-files]: notes/configuration-files.md
 [gui-apps]: notes/gui-apps.md

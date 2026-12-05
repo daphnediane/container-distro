@@ -252,6 +252,17 @@ pub fn migrate_to_machine(
     let mut lock = DistroLock::acquire(distro)?;
     container::warn_unverified_version();
     let spec = lock.spec()?;
+    if !spec.secrets.is_empty() {
+        let names: Vec<&str> = spec
+            .secrets
+            .iter()
+            .map(|d| d.secret.name.as_str())
+            .collect();
+        eprintln!(
+            "container-distro: warning: machines have no secret definitions — not carried: {}",
+            names.join(", ")
+        );
+    }
     let was_running = if let Some(info) = find(distro).ok().filter(|i| i.is_running()) {
         refresh_conf_snapshots(distro, info.id(), &spec);
         crate::runtime::runtime()?.stop_container(info.id())?;

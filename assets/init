@@ -18,6 +18,16 @@
 #   -l          exec the user's shell as a login shell
 #   -c CMD...   run CMD through the user's shell (`$SHELL -c "$*"`)
 #
+# Per-session secrets (`--secret`; run as the session's own user —
+# see secrets_* below and docs/design/security.md T14):
+#
+#   --secrets-new             make a private dir on the /dev/shm tmpfs,
+#                             print its path
+#   --secret-put DIR NAME     store stdin as DIR/NAME (mode 0600)
+#   --secrets-drop DIR        remove DIR
+#   --with-secrets DIR -- CMD...
+#                             run CMD, then remove DIR when it exits
+#
 # Environment (set at create): CONTAINER_MACHINE_ID, CONTAINER_USER,
 # CONTAINER_UID, CONTAINER_GID, CONTAINER_HOME, plus the wsl.conf gate:
 #
@@ -265,7 +275,119 @@ boot() {
     idle
 }
 
+# Secrets live on /dev/shm — the tmpfs every container gets — so they
+# never reach the rootfs (where `export` or a stray block could keep
+# them). Refuse if something has replaced it with a disk filesystem.
+SECRETS_PREFIX=/dev/shm/container-distro-secrets.
+
+shm_is_tmpfs() {
+    awk '$2 == "/dev/shm" && $3 == "tmpfs" { f = 1 } END { exit !f }' /proc/mounts 2>/dev/null
+}
+
+# Whether $1 is one of *our* secrets dirs: the exact prefix plus one
+# path component, a real directory (not a symlink), mode 0700, owned
+# by the calling uid. /dev/shm is world-writable, so everything the
+# host names is checked before use.
+secrets_dir_ok() {
+    case "$1" in
+    "$SECRETS_PREFIX"*) ;;
+    *) return 1 ;;
+    esac
+    rest=${1#"$SECRETS_PREFIX"}
+    case "$rest" in
+    "" | */* | *[!A-Za-z0-9]*) return 1 ;;
+    esac
+    [ -d "$1" ] && [ ! -L "$1" ] || return 1
+    # shellcheck disable=SC2012 # the name is validated alphanumeric above
+    [ "$(ls -ldn -- "$1" 2>/dev/null | awk '{ print substr($1, 1, 10), $3 }')" = "drwx------ $(id -u)" ]
+}
+
+# Remove this uid's secrets dirs whose session is gone: the wrapper's
+# pid is dead, or (no pid yet — delivery was interrupted) the dir is
+# over ten minutes old. A crash or SIGKILL skips the wrapper's own
+# cleanup; this, and the tmpfs vanishing at stop, catch it.
+secrets_sweep() {
+    for d in "$SECRETS_PREFIX"*; do
+        secrets_dir_ok "$d" || continue
+        if [ -f "$d/.pid" ]; then
+            p=$(cat "$d/.pid" 2>/dev/null) || p=
+            case "$p" in
+            "" | *[!0-9]*) ;;
+            *) [ -d "/proc/$p" ] && continue ;;
+            esac
+            rm -rf -- "$d"
+        elif [ -n "$(find "$d" -maxdepth 0 -mmin +10 2>/dev/null)" ]; then
+            rm -rf -- "$d"
+        fi
+    done
+}
+
+secrets_new() {
+    if ! shm_is_tmpfs; then
+        echo "init: /dev/shm is not a tmpfs; refusing to store secrets on disk" >&2
+        exit 1
+    fi
+    secrets_sweep || true
+    umask 077
+    # mktemp -d creates the dir exclusively, mode 0700, with a random
+    # name — nothing another guest user pre-planted can be reused.
+    mktemp -d "${SECRETS_PREFIX}XXXXXX"
+}
+
+secret_put() {
+    if ! secrets_dir_ok "$1"; then
+        echo "init: --secret-put: not a secrets dir" >&2
+        exit 1
+    fi
+    case "$2" in
+    "" | [!A-Za-z_]* | *[!A-Za-z0-9_]*)
+        echo "init: --secret-put: bad name" >&2
+        exit 1
+        ;;
+    esac
+    umask 077
+    set -C
+    cat >"$1/$2"
+}
+
+with_secrets() {
+    d=$1
+    shift
+    [ "${1:-}" = -- ] && shift
+    if ! secrets_dir_ok "$d"; then
+        echo "init: --with-secrets: not a secrets dir" >&2
+        exit 1
+    fi
+    mask=$(umask)
+    umask 077
+    echo "$$" >"$d/.pid"
+    umask "$mask"
+    trap 'rm -rf -- "$d"' EXIT
+    # A handler, not an ignore: CMD inherits default dispositions, and
+    # the shell runs the handler only after CMD exits — then cleans up.
+    trap ':' INT TERM HUP QUIT
+    set +e
+    "$@"
+    st=$?
+    exit "$st"
+}
+
 case "${1:-}" in
+--secrets-new)
+    secrets_new
+    ;;
+--secret-put)
+    secret_put "${2:-}" "${3:-}"
+    ;;
+--secrets-drop)
+    if secrets_dir_ok "${2:-}"; then
+        rm -rf -- "$2"
+    fi
+    ;;
+--with-secrets)
+    shift
+    with_secrets "$@"
+    ;;
 "")
     boot
     ;;
@@ -296,7 +418,7 @@ case "${1:-}" in
     exec "$(user_shell)" -c "$*"
     ;;
 *)
-    echo "usage: init [-u | -s | -l | -c CMD...]" >&2
+    echo "usage: init [-u | -s | -l | -c CMD... | --secrets-new | --secret-put DIR NAME | --secrets-drop DIR | --with-secrets DIR -- CMD...]" >&2
     exit 2
     ;;
 esac

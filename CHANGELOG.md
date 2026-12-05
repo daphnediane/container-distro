@@ -10,6 +10,29 @@ docs/design/release.md.
 
 ## 0.11.0-dev
 
+### Added
+
+- **`--secret NAME[=SOURCE]` on `cm` and `container distro run`** (#48) —
+  delivers a secret to one session as a mode-`0600` file on the guest's
+  memory-only `/dev/shm`, and the command gets only
+  `NAME_FILE=<path>`. Sources are `env:VAR` (the default is `$NAME`),
+  `file:PATH` (FIFOs and `<(...)` work), and `keychain:SERVICE`. The
+  value never appears on a command line or in an environment, never
+  touches the distro's disk, and is removed when the session ends.
+  Distros only; a distro that was already running when you upgraded
+  needs a stop first so it boots with the new init.
+- **Stored secret definitions** (#48) — `--secret NAME=SOURCE` on
+  `container distro create`/`import`, `cm --install`, and
+  `container distro set` (with `--remove-secret`) journals a
+  *reference*, never a value. A session then asks with a bare
+  `--secret NAME`. `--auto-secret NAME` delivers it to every session,
+  and `--terminal-secret NAME` to Terminal-profile windows (either
+  takes `NAME=SOURCE` to define it in the same flag);
+  `set --no-auto-secret`/`--no-terminal-secret` undo them, and
+  `--no-auto-secrets` skips both for one session. Changing definitions
+  never restarts the distro. Stored `file:` sources are read without
+  following symlinks.
+
 ### Fixed
 
 - **Prerelease version ordering handles multi-digit numeric components** —

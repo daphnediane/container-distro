@@ -165,6 +165,12 @@ pub fn set(name: &str, changes: &SpecChanges) -> Result<()> {
     for line in new.change_report(&old) {
         println!("{line}");
     }
+    // Secret definitions are journal-only — nothing the container is
+    // built from changes, so no stop/recreate.
+    if changes.secrets_only() {
+        lock.write_spec(&new)?;
+        return Ok(());
+    }
     warn_public_publish(&changes.add_publish);
     check_sources(&new)?;
     let info = find(name).ok();

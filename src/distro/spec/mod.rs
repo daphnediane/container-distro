@@ -13,6 +13,7 @@ mod test_support;
 mod wsl_conf;
 
 use crate::container::ContainerInfo;
+use crate::distro::secrets::SecretDef;
 use crate::naming::{label_key, label_lookup};
 use crate::runtime::{ContainerPrivilege, RuntimeContainerSpec};
 use anyhow::{Context, Result};
@@ -189,6 +190,11 @@ pub struct DistroSpec {
     /// journals that predate it (and on specs reconstructed from a live
     /// container, which can't recover it).
     pub origin: Option<DistroOrigin>,
+    /// Secret *definitions* — references (`keychain:`, `env:`,
+    /// `file:`), never values. Journal-only: never written to labels
+    /// or archives, never reconstructed from a container, so only the
+    /// user's own `create`/`set` can add one.
+    pub secrets: Vec<SecretDef>,
 }
 
 /// A `DistroSpec`'s options resolved to the values materialization
@@ -292,6 +298,8 @@ pub(crate) struct JournalSpec {
     pub user: HostUser,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<DistroOrigin>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub secrets: Vec<SecretDef>,
 }
 
 /// The effective values a journal recorded — the comparison bundle
@@ -386,6 +394,7 @@ impl JournalSpec {
             source: self.source.clone(),
             admin_grant: self.admin_grant,
             origin: self.origin.clone(),
+            secrets: self.secrets.clone(),
         }
     }
 
@@ -683,6 +692,8 @@ impl DistroSpec {
             // A live container can't tell us how the distro was made;
             // adoption stamps its own origin.
             origin: None,
+            // Never from a container: only the journal holds definitions.
+            secrets: Vec::new(),
         };
         let mut spec = recorded.base_spec();
         spec.preset = recorded.preset.unwrap_or({
@@ -1051,6 +1062,7 @@ impl DistroSpec {
             source: self.source.clone(),
             user: self.user.clone(),
             origin: self.origin.clone(),
+            secrets: self.secrets.clone(),
         }
     }
 
@@ -1155,6 +1167,19 @@ impl DistroSpec {
                 old.publish.len(),
                 self.publish.len()
             ));
+        }
+        // Per secret: references and delivery flags only — never a value.
+        for d in &self.secrets {
+            match old.secrets.iter().find(|o| o.secret.name == d.secret.name) {
+                None => lines.push(format!("secret {d}: defined")),
+                Some(o) if o != d => lines.push(format!("secret {}: {o} → {d}", d.secret.name)),
+                Some(_) => {}
+            }
+        }
+        for o in &old.secrets {
+            if !self.secrets.iter().any(|d| d.secret.name == o.secret.name) {
+                lines.push(format!("secret {}: removed", o.secret.name));
+            }
         }
         lines
     }
@@ -1382,6 +1407,52 @@ mod tests {
         assert_eq!(
             s.mounts.iter().map(ToString::to_string).collect::<Vec<_>>(),
             ["/Volumes/Y:/mnt/Y:ro", "/Volumes/Z:/data"]
+        );
+    }
+
+    /// Secret definitions round-trip through the journal (references
+    /// only), are absent from it when empty, and never come back from
+    /// a container — only `create`/`set` write them.
+    #[test]
+    fn secrets_journal_only() {
+        let mut s = pinned_spec();
+        let json = serde_json::to_string(&s.to_journal()).unwrap();
+        assert!(!json.contains("secrets"), "{json}");
+        s.secrets = vec![crate::distro::secrets::SecretDef {
+            secret: "GH=keychain:gh".parse().unwrap(),
+            auto: false,
+            terminal: true,
+        }];
+        let json = serde_json::to_string(&s.to_journal()).unwrap();
+        assert!(
+            json.contains(r#""secrets":[{"secret":"GH=keychain:gh","terminal":true}]"#),
+            "{json}"
+        );
+        let (back, _) = serde_json::from_str::<JournalSpec>(&json)
+            .unwrap()
+            .into_spec();
+        assert_eq!(back.secrets, s.secrets);
+    }
+
+    #[test]
+    fn change_report_names_secret_edits() {
+        let old = pinned_spec();
+        let mut new = old.clone();
+        new.secrets = vec![crate::distro::secrets::SecretDef {
+            secret: "GH=keychain:gh".parse().unwrap(),
+            auto: true,
+            terminal: false,
+        }];
+        let secret_lines = |l: Vec<String>| -> Vec<String> {
+            l.into_iter().filter(|x| x.starts_with("secret ")).collect()
+        };
+        assert_eq!(
+            secret_lines(new.change_report(&old)),
+            ["secret GH=keychain:gh [auto]: defined"]
+        );
+        assert_eq!(
+            secret_lines(old.change_report(&new)),
+            ["secret GH: removed"]
         );
     }
 

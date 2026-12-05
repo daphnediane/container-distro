@@ -94,6 +94,10 @@ pub struct InstallOpts {
     /// exec'ing a shell into the current console — also acts as an
     /// explicit `--terminal-profile` opt-in.
     pub terminal: bool,
+    /// `--secret NAME=SOURCE` definitions for the new distro.
+    pub secrets: Vec<String>,
+    pub auto_secrets: Vec<String>,
+    pub terminal_secrets: Vec<String>,
 }
 
 impl InstallOpts {
@@ -176,6 +180,36 @@ pub struct Args {
     /// never appear on any command line
     #[arg(long = "env-file", value_name = "FILE")]
     pub env_file: Vec<String>,
+
+    /// Deliver a secret as a 0600 file for this session only (distros);
+    /// the command sees NAME_FILE=<path>. Bare NAME uses the distro's
+    /// definition of NAME, else $NAME; SOURCE is env:VAR, file:PATH
+    /// (FIFOs work), or keychain:SERVICE. With --install: define
+    /// NAME=SOURCE on the new distro (reference only, never the value)
+    #[arg(long = "secret", value_name = "NAME[=SOURCE]")]
+    pub secret: Vec<String>,
+
+    /// Don't deliver the distro's auto secrets this session
+    #[arg(long = "no-auto-secrets")]
+    pub no_auto_secrets: bool,
+
+    /// Deliver secret NAME to every session of the distro created by
+    /// --install; NAME=SOURCE also defines it (repeatable)
+    #[arg(
+        long = "auto-secret",
+        requires = "install",
+        value_name = "NAME[=SOURCE]"
+    )]
+    pub auto_secret: Vec<String>,
+
+    /// Deliver secret NAME to the new distro's Terminal-profile
+    /// launches; NAME=SOURCE also defines it (with --install; repeatable)
+    #[arg(
+        long = "terminal-secret",
+        requires = "install",
+        value_name = "NAME[=SOURCE]"
+    )]
+    pub terminal_secret: Vec<String>,
 
     /// List container machines
     #[arg(short = 'l', long = "list")]
@@ -571,7 +605,7 @@ pub enum Action {
     /// backend (machine↔distro, or adopt a pre-journal distro).
     Migrate(String),
     /// `container machine create`, then optionally open a shell.
-    Install(InstallOpts),
+    Install(Box<InstallOpts>),
     /// `container export` for a distro; the scratch-container workaround
     /// for a machine. `file` is `-` for stdout.
     Export { name: String, file: String },
@@ -655,10 +689,11 @@ impl Args {
                 || self.preset.is_some()
                 || self.from_file.is_some()
                 || !self.shares.is_empty()
-                || !self.publish.is_empty())
+                || !self.publish.is_empty()
+                || (self.install.is_some() && !self.secret.is_empty()))
         {
             bail!(
-                "--preset, --restricted, --from-file, --share, and --publish need a distro (drop --machine)"
+                "--preset, --restricted, --from-file, --share, --publish, and --secret need a distro (drop --machine)"
             );
         }
         let action = if self.version {
@@ -707,7 +742,7 @@ impl Args {
             } else {
                 InstallSource::Default
             };
-            Action::Install(InstallOpts {
+            Action::Install(Box::new(InstallOpts {
                 source,
                 catalog: self.catalog.clone(),
                 name: self.name.clone(),
@@ -732,7 +767,10 @@ impl Args {
                 terminal_profile: self.terminal_profile,
                 no_terminal_profile: self.no_terminal_profile,
                 terminal: self.terminal,
-            })
+                secrets: self.secret.clone(),
+                auto_secrets: self.auto_secret.clone(),
+                terminal_secrets: self.terminal_secret.clone(),
+            }))
         } else if let Some(e) = &self.export {
             Action::Export {
                 name: e[0].clone(),
@@ -860,6 +898,14 @@ impl Args {
         if !self.env_file.is_empty() {
             bad.push("--env-file");
         }
+        // With --install, `--secret` defines; anywhere else it's a
+        // session flag.
+        if !self.secret.is_empty() && self.install.is_none() {
+            bad.push("--secret");
+        }
+        if self.no_auto_secrets {
+            bad.push("--no-auto-secrets");
+        }
         if !self.command.is_empty() {
             bad.push("a command line");
         }
@@ -878,10 +924,12 @@ impl Args {
                 || self.cd.is_some()
                 || self.shell_type.is_some()
                 || !self.env.is_empty()
-                || !self.env_file.is_empty())
+                || !self.env_file.is_empty()
+                || !self.secret.is_empty()
+                || self.no_auto_secrets)
         {
             bail!(
-                "--terminal launches the distro's profile; --user, --cd, --shell-type, --env, and --env-file don't apply"
+                "--terminal launches the distro's profile; --user, --cd, --shell-type, --env, --env-file, --secret, and --no-auto-secrets don't apply"
             );
         }
         if self.command.is_empty() {
@@ -1025,7 +1073,7 @@ mod tests {
         let args = parse(&["cm", "--install", "alpine:latest", "--name", "dev"]).unwrap();
         assert_eq!(
             args.action().unwrap(),
-            Action::Install(InstallOpts {
+            Action::Install(Box::new(InstallOpts {
                 source: InstallSource::CatalogOrImage("alpine:latest".into()),
                 catalog: None,
                 name: Some("dev".into()),
@@ -1050,7 +1098,10 @@ mod tests {
                 terminal_profile: false,
                 no_terminal_profile: false,
                 terminal: false,
-            })
+                secrets: vec![],
+                auto_secrets: vec![],
+                terminal_secrets: vec![],
+            }))
         );
     }
 
@@ -1113,10 +1164,7 @@ mod tests {
         let args = parse(&["cm", "--catalog", "c.json", "--install", "X"]).unwrap();
         assert!(matches!(
             args.action().unwrap(),
-            Action::Install(InstallOpts {
-                catalog: Some(_),
-                ..
-            })
+            Action::Install(o) if o.catalog.is_some()
         ));
         // Meaningless elsewhere.
         let args = parse(&["cm", "--catalog", "c.json", "-l"]).unwrap();
@@ -1515,7 +1563,7 @@ mod tests {
         let args = parse(&["cm", "--install", "alpine", "--force"]).unwrap();
         assert!(matches!(
             args.action().unwrap(),
-            Action::Install(InstallOpts { force: true, .. })
+            Action::Install(o) if o.force
         ));
         let args = parse(&["cm", "--import", "u1", "in.tar", "--force"]).unwrap();
         assert!(matches!(

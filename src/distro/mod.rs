@@ -25,6 +25,7 @@ mod names;
 mod profiles;
 mod rename;
 mod run;
+mod secrets;
 mod set;
 mod terminal;
 #[cfg(test)]
@@ -60,6 +61,9 @@ pub use names::{bail_distro_shadow, bail_machine_shadow};
 pub use profiles::{open_terminal, sync_profiles};
 pub use rename::{rename, rename_machine};
 pub use run::{RunOpts, run_command};
+pub use secrets::{
+    SecretDef, SecretEdits, SecretRequest, SecretSource, SecretSpec, parse_requests,
+};
 pub use set::set;
 pub(crate) use terminal::take_import;
 

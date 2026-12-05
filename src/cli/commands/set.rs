@@ -9,10 +9,10 @@
 use anyhow::Result;
 use clap::Args;
 
-use crate::distro;
 use crate::distro::spec::{
     Automount, ConfList, HomeMount, MountSpec, Preset, PublishSpec, ResetTarget, SpecChanges,
 };
+use crate::distro::{self, SecretEdits};
 
 #[derive(Debug, Args)]
 pub struct SetArgs {
@@ -104,12 +104,33 @@ pub struct SetArgs {
     /// Record intent against host file access
     #[arg(long)]
     pub no_files: bool,
+    /// Define (or redefine the source of) a secret sessions can ask for
+    /// by name: NAME=env:VAR, NAME=file:PATH, or NAME=keychain:SERVICE.
+    /// Only the reference is stored; no restart needed
+    #[arg(long = "secret", value_name = "NAME=SOURCE")]
+    pub secret: Vec<String>,
+    /// Remove the secret definition NAME
+    #[arg(long = "remove-secret", value_name = "NAME")]
+    pub remove_secret: Vec<String>,
+    /// Deliver secret NAME to every session; NAME=SOURCE also defines it
+    #[arg(long = "auto-secret", value_name = "NAME[=SOURCE]")]
+    pub auto_secret: Vec<String>,
+    /// Stop delivering NAME to every session (it stays defined)
+    #[arg(long = "no-auto-secret", value_name = "NAME")]
+    pub no_auto_secret: Vec<String>,
+    /// Deliver secret NAME to Terminal-profile launches; NAME=SOURCE
+    /// also defines it
+    #[arg(long = "terminal-secret", value_name = "NAME[=SOURCE]")]
+    pub terminal_secret: Vec<String>,
+    /// Stop delivering NAME to Terminal-profile launches
+    #[arg(long = "no-terminal-secret", value_name = "NAME")]
+    pub no_terminal_secret: Vec<String>,
 }
 
 impl SetArgs {
     /// The flags as spec edits — paired `--x`/`--no-x` flags become a
     /// tri-state pin.
-    fn changes(self) -> SpecChanges {
+    fn changes(self) -> Result<SpecChanges> {
         let SetArgs {
             preset,
             restricted,
@@ -136,9 +157,21 @@ impl SetArgs {
             no_terminal_profile,
             files,
             no_files,
+            secret,
+            remove_secret,
+            auto_secret,
+            no_auto_secret,
+            terminal_secret,
+            no_terminal_secret,
             ..
         } = self;
-        SpecChanges {
+        let secrets = SecretEdits {
+            remove: remove_secret,
+            auto_off: no_auto_secret,
+            terminal_off: no_terminal_secret,
+            ..SecretEdits::from_flags(&secret, &auto_secret, &terminal_secret)?
+        };
+        Ok(SpecChanges {
             preset: preset.or(if restricted {
                 Some(Preset::Restricted)
             } else if trusted {
@@ -186,11 +219,12 @@ impl SetArgs {
             } else {
                 None
             },
-        }
+            secrets,
+        })
     }
 }
 
 pub(super) fn run(args: SetArgs) -> Result<()> {
     let name = args.name.clone();
-    distro::set(&name, &args.changes())
+    distro::set(&name, &args.changes()?)
 }

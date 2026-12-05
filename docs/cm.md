@@ -59,24 +59,26 @@ even when a same-named distro exists.
 
 ## Running commands and shells
 
-| Option               | Description                                                   |
-| -------------------- | ------------------------------------------------------------- |
-| `-d, --distribution` | Machine or distro to use (default if omitted)                 |
-| `-u, --user`         | Run as the specified user (name, not uid)                     |
-| `--cd`               | Working directory inside the guest (`~`/`~/x` = guest home)   |
-| `--shell-type`       | `standard` (non-login), `login` (default), `none`             |
-| `-e, --exec`         | Execute the rest of the line without a shell (exact argv)     |
-| `-- <cmd>`           | Run the remaining command line via the guest shell            |
-| bare positional args | Same as `--`: run through the guest shell                     |
-| `--env KEY=VALUE`    | Set an env var in the guest (`KEY` alone inherits the host's) |
-| `--env-file FILE`    | Read `KEY=VALUE` lines from FILE (repeatable)                 |
-| `--terminal`         | Open the distro in a Terminal.app window instead              |
+| Option                | Description                                                   |
+| --------------------- | ------------------------------------------------------------- |
+| `-d, --distribution`  | Machine or distro to use (default if omitted)                 |
+| `-u, --user`          | Run as the specified user (name, not uid)                     |
+| `--cd`                | Working directory inside the guest (`~`/`~/x` = guest home)   |
+| `--shell-type`        | `standard` (non-login), `login` (default), `none`             |
+| `-e, --exec`          | Execute the rest of the line without a shell (exact argv)     |
+| `-- <cmd>`            | Run the remaining command line via the guest shell            |
+| bare positional args  | Same as `--`: run through the guest shell                     |
+| `--env KEY=VALUE`     | Set an env var in the guest (`KEY` alone inherits the host's) |
+| `--env-file FILE`     | Read `KEY=VALUE` lines from FILE (repeatable)                 |
+| `--secret NAME[=SRC]` | Per-session `0600` secret file; sets `NAME_FILE` (distros)    |
+| `--no-auto-secrets`   | Skip the distro's auto/Terminal secrets this session          |
+| `--terminal`          | Open the distro in a Terminal.app window instead              |
 
 `--terminal` opens the distro's `.terminal` launcher — Terminal
 imports the profile (first time only) and runs the distro in a new
 window, so it's distro-only and the run-shaping flags don't apply
-(`--user`, `--cd`, `--shell-type`, `--env`, `--env-file`, `-e`, a
-command line).
+(`--user`, `--cd`, `--shell-type`, `--env`, `--env-file`, `--secret`,
+`--no-auto-secrets`, `-e`, a command line).
 On `--install`/`--import` it replaces the console launch entirely.
 Asking to open is an opt-in — it pins `--terminal-profile` on the
 distro's journal. The first run asks macOS's permission for the app
@@ -112,9 +114,101 @@ resolves them itself:
 
 Either way the value still lands in the guest process's environment
 (`/proc/<pid>/environ`, readable by that uid and by guest root, and
-inherited by children). For long-lived credentials prefer forwarding
-over delivery — the SSH agent socket is already in every guest — or a
-`0600` file in the guest. See [security.md](security.md).
+inherited by every child).
+
+`--secret` (distros only) keeps the value out of the environment as
+well. The command gets a *path* instead: `--secret API_TOKEN` creates
+a mode-`0600` file holding the value and sets
+`API_TOKEN_FILE=/dev/shm/container-distro-secrets.<random>/API_TOKEN`
+-- the `*_FILE` convention many images and tools already read:
+
+```sh
+cm -d dev --secret API_TOKEN=keychain:my-api -- 'deploy --token-file "$API_TOKEN_FILE"'
+```
+
+Sources:
+
+| Form                    | Value comes from                                 |
+| ----------------------- | ------------------------------------------------ |
+| `NAME`                  | the distro's definition of `NAME`, else `$NAME`  |
+| `NAME=env:VAR`          | `$VAR` in your shell                             |
+| `NAME=file:PATH`        | a host file, byte-exact; FIFOs and `<(...)` work |
+| `NAME=keychain:SERVICE` | the login Keychain's generic password `SERVICE`  |
+
+A literal `NAME=value` is refused, and the refusal never repeats the
+value. Keychain items are read with `security find-generic-password -w`
+(one trailing newline is dropped), so the "Always Allow" choice you
+make for `security` survives `cm` upgrades.
+
+What `--secret` does and doesn't protect:
+
+- The value never appears on a command line or in an environment, on
+  the host or in the guest; it crosses to the guest over the
+  `container exec` stdin channel.
+- The file lives on `/dev/shm`, the memory-only filesystem (tmpfs)
+  every container gets -- never on the distro's disk, so `export`
+  can't capture it, and stopping the distro wipes it.
+- It is owned by the session's user (`--user`/`--root` included) in a
+  private `0700` directory. Guest **root** can still read it, as with
+  env (see T3 in [security.md](design/security.md)), and so can any
+  other process running as that same user while the session lasts.
+- The directory is removed when the command or shell exits. If the
+  guest side is killed outright (`SIGKILL`), the next `--secret`
+  session as that user sweeps it, and a stop clears it regardless.
+- If the **host** side dies abruptly instead -- the `cm`/`container
+  exec` client killed, or a Terminal window force-closed with
+  "Terminate" -- the guest keeps the session running with nothing
+  attached (upstream behavior), so its directory stays until that
+  orphaned shell exits or the distro stops. Closing a window normally
+  (`exit`, Ctrl-D, Ctrl-C, closing the tab) cleans up as usual.
+- The secret is delivered fresh for each session; `cm` keeps no copy.
+
+Forwarding is stronger still: the guest can *use* a credential without
+ever holding it. The SSH agent socket already works this way; see
+[security.md](design/security.md) (T2, T14).
+
+#### Stored secret definitions
+
+A distro can keep **named definitions**, so a session only has to say
+`--secret NAME`. The journal stores the reference (`keychain:gh`),
+never a value, and nothing is delivered unless asked for:
+
+```sh
+container distro set dev --secret GH_TOKEN=keychain:gh-cli
+cm -d dev --secret GH_TOKEN -- 'gh auth login --with-token < "$GH_TOKEN_FILE"'
+```
+
+Define them at `cm --install`, `container distro create`/`import`
+(`--secret NAME=SOURCE`), or later with `container distro set`
+(`--secret`, `--remove-secret`). Changing definitions never restarts
+the distro.
+
+- A bare `--secret NAME` uses the definition if there is one, else
+  `$NAME` from your shell. So defining `GH_TOKEN` switches a bare
+  `--secret GH_TOKEN` from your shell variable to the Keychain item,
+  for that distro only. `NAME=SOURCE` on the session always means
+  exactly that source.
+- **`--auto-secret NAME`** delivers a definition to every session, and
+  **`--terminal-secret NAME`** delivers it to Terminal-profile windows,
+  which can't take flags. Either one also defines it when given a
+  source -- `--terminal-secret GH=keychain:gh` is
+  `--secret GH=keychain:gh --terminal-secret GH`.
+  `set --no-auto-secret`/`--no-terminal-secret`
+  turn them back off, and `--no-auto-secrets` on `cm`/`run` skips both
+  for one session. If one of these can't be read (a declined Keychain
+  prompt, an unset variable), the session warns and opens without it.
+  A secret you named yourself fails the run instead.
+- A definition needs a source -- `--secret NAME` alone is refused at
+  definition time. `file:` paths are resolved to their real location
+  when you define them and must be regular files. At run time they're
+  read without following symlinks, so a symlink planted later (say, by
+  a guest with write access to a shared directory) can't redirect the
+  read to some other host file. Use a per-session `--secret` for FIFOs
+  and `<(...)`.
+- Definitions live only in the distro's locked journal -- not in
+  container labels, not in `export` archives, and not in what `adopt`
+  rebuilds -- so an imported archive can't plant one. `migrate --out`
+  warns that a machine can't keep them.
 
 ### Shell vs. exec semantics (WSL rules)
 
@@ -223,6 +317,8 @@ cm --install [DISTRO|IMAGE] [--name NAME] [--no-launch] [--terminal]
                   [--terminal-profile|--no-terminal-profile]
                   [--machine] [--restricted|--trusted] [--force]
                   [--share SRC:DST[:opt,...]]... [--publish SPEC]...
+                  [--secret NAME=SOURCE]... [--auto-secret NAME[=SOURCE]]...
+                  [--terminal-secret NAME[=SOURCE]]...
 cm --install --from-image IMAGE ...
 cm --install --from-file ROOTFS.tar|.wsl ...
 cm --catalog FILE --install DISTRO | -l -o
@@ -335,7 +431,7 @@ fresh install drops straight into a shell. `--machine` runs
 `container machine create` instead — for WSL-parity testing and
 upstream comparisons — and is rejected alongside the distro-only
 options `--preset`/`--share`/`--publish`/`--restricted`/`--from-file`/
-`--use-wsl-conf`,
+`--use-wsl-conf`/`--secret`,
 which have no machine equivalent (`--ignore-wsl-conf` and
 `--no-wsl-conf` are allowed — machines already behave that way). A machine forwards your SSH agent at
 every boot (upstream has no opt-out), so `--machine` itself is the

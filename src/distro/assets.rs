@@ -391,4 +391,57 @@ mod tests {
         "#;
         assert_eq!(sh_in_guest(&image, &["-c", script]), Some(0));
     }
+
+    /// `--secret` guest side: a private 0700 dir on the /dev/shm tmpfs,
+    /// 0600 files written from stdin (no clobber, validated names),
+    /// planted or symlinked dirs refused, removal when the wrapped
+    /// command exits (status forwarded), and the stale-session sweep.
+    #[test]
+    fn init_secrets_lifecycle() {
+        let Some(image) = test_image("init_secrets_lifecycle") else {
+            return;
+        };
+        let script = r#"
+            set -e
+            i=/sbin.distro/init
+            d=$($i --secrets-new)
+            case "$d" in /dev/shm/container-distro-secrets.*) ;; *) exit 10 ;; esac
+            [ "$(stat -c %a "$d")" = 700 ]
+            printf 'v\n' | $i --secret-put "$d" TOK
+            [ "$(cat "$d/TOK")" = v ]
+            [ "$(stat -c %a "$d/TOK")" = 600 ]
+            if printf x | $i --secret-put "$d" TOK 2>/dev/null; then exit 21; fi
+            [ "$(cat "$d/TOK")" = v ]
+            if $i --secret-put "$d" ../x </dev/null 2>/dev/null; then exit 22; fi
+            if $i --secret-put /tmp TOK </dev/null 2>/dev/null; then exit 23; fi
+            if $i --secret-put "$d/../x" TOK </dev/null 2>/dev/null; then exit 24; fi
+            # Dirs planted by another uid, or symlinks, are not ours.
+            p=/dev/shm/container-distro-secrets.planted
+            mkdir -m 700 "$p" && chown 65534 "$p"
+            if $i --secret-put "$p" X </dev/null 2>/dev/null; then exit 25; fi
+            ln -s /tmp /dev/shm/container-distro-secrets.link
+            if $i --secret-put /dev/shm/container-distro-secrets.link X </dev/null 2>/dev/null; then exit 26; fi
+            # The wrapper forwards the status and removes the dir.
+            st=0
+            $i --with-secrets "$d" -- sh -c '[ -r "$1/TOK" ] && [ -f "$1/.pid" ] && exit 3' _ "$d" || st=$?
+            [ "$st" = 3 ]
+            [ ! -e "$d" ]
+            # A dead session's dir is swept by the next one; others' are not.
+            s=$($i --secrets-new)
+            echo 2147483646 >"$s/.pid"
+            n=$($i --secrets-new)
+            [ ! -e "$s" ]
+            [ -d "$n" ] && [ -d "$p" ] && [ -L /dev/shm/container-distro-secrets.link ]
+            # A non-root session owns its dir and can't use root's.
+            u=$(su -s /bin/sh nobody -c "$i --secrets-new")
+            [ "$(stat -c %u "$u")" = 65534 ]
+            printf w | su -s /bin/sh nobody -c "$i --secret-put $u TOK"
+            [ "$(stat -c %u "$u/TOK")" = 65534 ]
+            if su -s /bin/sh nobody -c "$i --secret-put $n X" </dev/null 2>/dev/null; then exit 30; fi
+            if su -s /bin/sh nobody -c "$i --secrets-drop $n" </dev/null; [ ! -e "$n" ]; then exit 31; fi
+            $i --secrets-drop "$n"
+            [ ! -e "$n" ]
+        "#;
+        assert_eq!(sh_in_guest(&image, &["-c", script]), Some(0));
+    }
 }

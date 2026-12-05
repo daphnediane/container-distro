@@ -42,6 +42,16 @@ pub struct RunArgs {
     /// never appear on any command line
     #[arg(long, value_name = "FILE")]
     pub env_file: Vec<String>,
+    /// Deliver a secret as a 0600 file for this session only; the
+    /// command sees NAME_FILE=<path>. Bare NAME uses the distro's
+    /// definition of NAME if it has one, else $NAME; SOURCE is env:VAR,
+    /// file:PATH (FIFOs work), or keychain:SERVICE. The value never
+    /// appears on a command line or in an environment
+    #[arg(long, value_name = "NAME[=SOURCE]")]
+    pub secret: Vec<String>,
+    /// Don't deliver the distro's auto (or Terminal) secrets this session
+    #[arg(long)]
+    pub no_auto_secrets: bool,
     /// Run the command line through the user's shell (`$SHELL -c`)
     #[arg(long)]
     pub shell: bool,
@@ -63,6 +73,8 @@ pub(super) fn run(args: RunArgs) -> Result<()> {
         workdir,
         env,
         env_file,
+        secret,
+        no_auto_secrets,
         shell,
         no_login,
         command,
@@ -90,6 +102,9 @@ pub(super) fn run(args: RunArgs) -> Result<()> {
         shell,
         no_login,
         command,
+        secrets: distro::parse_requests(&secret)?,
+        no_auto_secrets,
+        profile_launch,
     })?;
     Err(anyhow::Error::from(cmd.exec()).context("failed to exec `container exec`"))
 }

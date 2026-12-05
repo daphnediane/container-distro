@@ -84,7 +84,7 @@ fn run(command: Command) -> Result<ExitCode> {
             }
         }
         Command::Run(args) => run::run(args)?,
-        Command::Set(args) => set::run(args)?,
+        Command::Set(args) => set::run(*args)?,
         Command::SyncProfiles => distro::sync_profiles()?,
         Command::Terminal { name } => distro::open_terminal(&name)?,
         Command::SetDefault { name, .. } => distro::set_default(name.as_deref())?,
