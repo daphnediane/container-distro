@@ -33,6 +33,11 @@ pub const LABEL_DISTRO: &str = "distro";
 /// The home-directory mount mode (`rw`/`ro`/`none`).
 pub const LABEL_HOME_MOUNT: &str = "home-mount";
 
+/// The distro's semantic source image. Snapshot-backed runtimes boot
+/// from a local rootfs snapshot after the first stop, so the live image
+/// reference alone is no longer the distro's recorded source image.
+pub const LABEL_IMAGE: &str = "image";
+
 /// The provisioned account as `name:uid:gid`.
 pub const LABEL_USER: &str = "user";
 
@@ -459,6 +464,7 @@ impl ResolvedSpec {
     ) -> RuntimeContainerSpec {
         let labels = vec![
             (label_key(LABEL_DISTRO), self.name.clone()),
+            (label_key(LABEL_IMAGE), self.image.clone()),
             (label_key(LABEL_HOME_MOUNT), self.home_mount.as_str().into()),
             (label_key(LABEL_USER), self.user.to_label()),
             (
@@ -646,10 +652,9 @@ impl DistroSpec {
         // labels can't carry `explicit`/`source` intent.
         let recorded = JournalSpec {
             name,
-            image: cfg
-                .image
-                .as_ref()
-                .map(|i| i.reference.clone())
+            image: label_lookup(&cfg.labels, LABEL_IMAGE)
+                .cloned()
+                .or_else(|| cfg.image.as_ref().map(|i| i.reference.clone()))
                 .unwrap_or_default(),
             // The running container's platform is the arch's recorded
             // truth — a spec reconstructed from it keeps it.

@@ -10,7 +10,7 @@ use super::create::ensure_running;
 use super::host::host_home;
 use super::journal::read_journal;
 use super::resolve;
-use crate::container::{self, GuestEnv, ensure_started};
+use crate::container::{self, GuestEnv};
 use crate::distro::spec::{INIT_DIR, ResolvedSpec};
 use anyhow::Result;
 use std::env;
@@ -44,7 +44,7 @@ pub struct RunOpts {
 /// Unlike `container machine run`, `container exec` takes an argv vector,
 /// so commands arrive exactly as given (no shell re-evaluation).
 pub fn run_command(o: RunOpts) -> Result<Command> {
-    ensure_started()?;
+    super::ensure_runtime_ready()?;
     if let Some(u) = &o.user {
         container::validate_user(u)?;
     }

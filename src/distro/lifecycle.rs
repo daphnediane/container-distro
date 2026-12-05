@@ -17,13 +17,13 @@ use super::journal::{
 };
 use super::lock::unlock;
 use super::{distro_name, distros, find};
-use crate::container::{self, ensure_started};
+use crate::container;
 use crate::distro::terminal;
 use anyhow::{Context, Result, bail};
 use std::fs;
 
 pub fn start(name: &str) -> Result<()> {
-    ensure_started()?;
+    super::ensure_runtime_ready()?;
     container::warn_unverified_version();
     ensure_journal(name)?;
     let lock = DistroLock::acquire(name)?;
@@ -42,7 +42,7 @@ pub fn start(name: &str) -> Result<()> {
 /// `container distro stop` / `cm -t`: stop the container and dismantle
 /// it — the distro rests as its journal.
 pub fn stop(names: &[String]) -> Result<()> {
-    ensure_started()?;
+    super::ensure_runtime_ready()?;
     container::warn_unverified_version();
     for n in names {
         ensure_journal(n)?;
@@ -113,7 +113,7 @@ pub(super) fn remove_journal_dir(name: &str) -> Result<()> {
 }
 
 pub fn delete(force: bool, names: &[String]) -> Result<()> {
-    ensure_started()?;
+    super::ensure_runtime_ready()?;
     container::warn_unverified_version();
     ensure_state()?;
     for n in names {

@@ -16,7 +16,7 @@ use super::journal::{
 use super::lifecycle::cleanup_preserved;
 use super::lock::{is_locked, set_locked, unlock, write_nofollow};
 use super::{distro_name, distros, find};
-use crate::container::{self, ensure_started};
+use crate::container;
 use crate::distro::spec::{DistroSpec, JournalSpec, OriginSource};
 use crate::naming::state_dir;
 use anyhow::{Context, Result, bail};
@@ -237,7 +237,7 @@ pub(super) fn ensure_journal(name: &str) -> Result<()> {
 /// container's recorded config says, same trust posture as
 /// `--import`-ing a tarball.
 pub fn adopt(name: &str) -> Result<()> {
-    ensure_started()?;
+    super::ensure_runtime_ready()?;
     container::warn_unverified_version();
     ensure_state()?;
     if journal_present(name) {

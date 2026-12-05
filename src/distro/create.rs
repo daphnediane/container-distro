@@ -11,12 +11,13 @@ use super::assets::{journal_assets_dir, refresh_mounted_assets};
 use super::converge::{converge, dismantle, materialize};
 use super::default::{DefaultType, no_effective_default, write_default};
 use super::host::{default_resources, host_home, host_user};
+use super::images::rootfs_snapshot_ref;
 use super::journal::{
     DistroLock, distro_exists, journal_dir, read_journal, refresh_conf_snapshots, write_journal,
 };
 use super::names::{bail_if_staged, bail_machine_shadow};
 use super::{find, iso_now};
-use crate::container::{self, ContainerInfo, default_machine_name, ensure_started, validate_name};
+use crate::container::{self, ContainerInfo, default_machine_name, validate_name};
 use crate::distro::spec::{
     Arch, Automount, ConfList, DistroOrigin, DistroSpec, HomeMount, HostUser, INIT_DIR, Intent,
     MountSpec, OriginSource, Preset, PublishSpec, ResolveCtx, ResolvedSpec, SpecChanges,
@@ -425,14 +426,21 @@ pub(super) fn create_container(spec: &DistroSpec, id: &str) -> Result<()> {
     let assets = journal_assets_dir(&spec.name)?;
     let (resolved, _) = spec.resolve();
     let auto = auto_shares(&resolved)?;
-    let spec = resolved.runtime_container_spec(
+    let mut container_spec = resolved.runtime_container_spec(
         &resolve_ctx(),
         id,
         &assets.to_string_lossy(),
         &host_home()?,
         &auto,
     );
-    crate::runtime::runtime()?.create_distro_container(&spec)
+    let runtime = crate::runtime::runtime()?;
+    if !runtime.capabilities().external_mutable_rootfs {
+        let snapshot = rootfs_snapshot_ref(&spec.name);
+        if runtime.image_exists(&snapshot)? {
+            container_spec.image = snapshot;
+        }
+    }
+    runtime.create_distro_container(&container_spec)
 }
 
 /// Boot distro `name`'s container `id` and (idempotently) provision
@@ -571,7 +579,7 @@ pub fn create(
     origin: OriginSource,
     requested: &Intent,
 ) -> Result<String> {
-    ensure_started()?;
+    super::ensure_runtime_ready()?;
     let name = name.unwrap_or_else(|| default_machine_name(image));
     let mut spec = build_spec(name, image.to_string(), opts, requested)?;
     spec.origin = Some(stamped_origin(origin));

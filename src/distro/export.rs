@@ -12,7 +12,7 @@ use super::create::ensure_running_locked;
 use super::find;
 use super::journal::{DistroLock, container_dir, journal_fs_path, refresh_conf_snapshots};
 use super::machine::{ScratchContainer, export_scratch_name, scratch_image};
-use crate::container::{self, ensure_started};
+use crate::container;
 use anyhow::{Context, Result, bail};
 use std::fs;
 use std::path::Path;
@@ -34,9 +34,15 @@ pub(super) fn check_export_output(o: &Path) -> Result<()> {
 /// normally, then delete it. A running distro is stopped for a
 /// crash-consistent clone, then restarted.
 pub fn export(name: &str, output: Option<&Path>) -> Result<()> {
-    ensure_started()?;
+    super::ensure_runtime_ready()?;
     container::warn_unverified_version();
     ensure_journal(name)?;
+    if !crate::runtime::runtime()?
+        .capabilities()
+        .external_mutable_rootfs
+    {
+        bail!("distro export is not implemented yet for the selected runtime backend");
+    }
     let mut lock = DistroLock::acquire(name)?;
     if let Some(o) = output {
         check_export_output(o)?;

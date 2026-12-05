@@ -45,6 +45,77 @@ machine startup, Podman connections, nerdctl namespaces, and containerd
 setup belong in provider-specific host/environment layers if they are
 modeled at all.
 
+## Environment, version, and capability verification
+
+Docker's age and stable core CLI do not mean every Docker setup is
+equivalent. A Docker CLI may target Docker Desktop, Linux-native Docker,
+rootless Docker, a remote daemon, or a Docker-compatible endpoint. Server
+implementation, server version, API version, storage driver or
+snapshotter, host operating system, file-sharing behavior, and rootless
+mode can all change semantics. A single verified-version list is therefore
+the wrong primary model for Docker-style backends.
+
+Apple's current verified-minor list serves a narrower purpose: several
+code paths depend on private `appRoot` storage layout. That verification
+is operation-specific and should remain outside the portable runtime
+interface unless another backend has an equivalent private-layout
+dependency. It should not become a general requirement that every runtime
+maintain a whitelist of verified versions.
+
+The runtime seam instead needs three distinct kinds of compatibility
+knowledge:
+
+- **Static semantic capabilities.** The backend declares what it can
+  represent faithfully: persistent stopped containers, external mutable
+  root filesystems, writable-layer snapshot/commit persistence, bind
+  mounts, mount flags, SSH-agent forwarding, TTY exec, copy/export,
+  image operations, and init/systemd-related privilege behavior.
+  Rootfs persistence may eventually need a richer representation than
+  booleans -- for example, external mutable rootfs, writable-layer
+  snapshots, explicit data volumes, or no verified persistence model.
+- **Dynamic environment compatibility.** The backend may inspect the
+  selected engine and report implementation, server/API versions,
+  operating system, storage driver, local versus remote behavior, and
+  rootless mode. Version checks should normally be broad minimums tied
+  to concrete required behavior. Feature detection or a documented
+  environment warning is preferable to inferring capability from a
+  product version alone.
+- **Operation-specific verification.** Some operations need stricter
+  verification than others. Reading provider-native inspect output,
+  migrating through private storage, exporting rootfs state, or using an
+  experimental snapshotter should not block unrelated operations merely
+  because the runtime exists.
+
+A future default compatibility hook should therefore auto-pass for
+backends with no additional requirements, while allowing a backend to
+return hard incompatibility errors or soft warnings. Hard readiness
+belongs with `ensure_ready`; warnings should be emitted once per process
+rather than repeatedly. The hook should report environment information in
+structured form where practical so callers can distinguish unsupported
+behavior from merely unverified behavior.
+
+Most importantly, validation must be operation-shaped and happen before
+mutation. Before starting a multi-step distro operation, the caller
+should compute the full set of capabilities required by that operation
+and preflight them together. For example:
+
+- ordinary create/start requires creation, bind mounts, networking,
+  resource translation, and the selected init privilege model;
+- stop/start requires the verified rootfs persistence model, not just
+  basic lifecycle;
+- settings recreation requires all of that plus snapshot/commit, image
+  reference management, deletion, and recreation before the existing
+  runtime object is dismantled;
+- export, rename, and migration require their complete state-transfer
+  paths to be available before any source state is removed.
+
+If any required capability is unsupported, the operation should fail
+before stopping, deleting, rewriting, or moving existing state. This is
+not transactional correctness: the daemon can still fail or race after
+preflight, and the journal remains responsible for recovery. The goal is
+narrower but important -- never begin a known-incomplete transition and
+only then discover that the backend cannot perform a later step.
+
 ## `upstream` terminology audit
 
 Before the runtime seam, bare `upstream` usually meant Apple's
@@ -188,3 +259,43 @@ A Docker backend must make different choices explicitly:
 Unsupported or lossy semantics should produce structured unsupported
 capability errors or documented degradation, never accidental behavior
 that merely looks similar.
+
+## Current implementation checkpoint
+
+The branch now has two CLI-backed implementations:
+
+- `AppleContainerRuntime`, the default/reference backend;
+- `DockerCliRuntime`, selectable only with `--dev` plus
+  `CONTAINER_DISTRO_RUNTIME=docker`.
+
+A live Docker Desktop smoke test on this branch covered a restricted
+Alpine distro: create/boot, root exec, list, stop, start, mutable-file
+persistence across restart, `set --cpus 2` recreation with the same
+mutable file preserved, inspect, and forced deletion. The first stop
+commits the container writable layer to `local/distro-<name>:rootfs`;
+the next materialize creates from that image. Semantic image drift is
+avoided by recording the source image in a distro label rather than
+trusting the live image reference, which may be the snapshot.
+
+The validated first subset is therefore:
+
+- create/start/stop/list/inspect/run/delete;
+- noninteractive and argv-exact exec;
+- mutable-rootfs preservation across stop/start and settings recreation;
+- image load/tag/delete plumbing, subject to further import testing.
+
+Docker rw home sharing is allowed because home-directory access is a
+core distro feature. A share overlapping container-distro state produces
+a warning; the local `uchg` probe is footgun evidence only, not a portable
+security guarantee. Broader Docker file-sharing behavior remains
+environment-dependent and unvalidated.
+
+The following remain explicitly unsupported or unvalidated for Docker:
+SSH-agent forwarding, extra guest mount flags, export, rename, machine
+migration, machine commands, disk accounting, and any
+systemd-in-container assumptions. Export and rename fail closed rather
+than risking state loss.
+
+Docker's inspect schema uses `NanoCpus` (lowercase `pus`) in current
+Docker Desktop output; the adapter accepts that spelling as well as the
+Go-style `NanoCPUs` variation seen in API documentation/examples.

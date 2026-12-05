@@ -17,6 +17,13 @@ pub(super) fn snapshot_repo(name: &str) -> String {
     format!("local/distro-{name}")
 }
 
+/// The mutable-rootfs snapshot tag used by runtimes without a
+/// caller-managed external rootfs file. The `snapshot_repo` prefix means
+/// ordinary distro image cleanup already owns it.
+pub(super) fn rootfs_snapshot_ref(name: &str) -> String {
+    format!("{}:rootfs", snapshot_repo(name))
+}
+
 /// Whether the image belongs to distro `name`: the `distro` label
 /// pre-#32 `import`s set on their per-name snapshot images (C11).
 /// Content-keyed shared images carry no name label — they're not any

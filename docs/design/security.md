@@ -18,9 +18,13 @@ and no daemon of ours (`container`'s services are upstream's).
 Outbound fetches do happen on your behalf: OCI image pulls, catalog
 `.wsl` downloads, self-update release downloads (`cm --update`), and
 the optional `container` installer.
-Guests are lightweight VMs via Apple Containerization, so the VM
-boundary does real work -- but virtiofs shares, published ports, and the
-forwarded SSH agent are deliberate holes punched through it.
+On the supported Apple backend, guests are lightweight VMs via Apple
+Containerization, so the VM boundary does real work -- but virtiofs
+shares, published ports, and the forwarded SSH agent are deliberate
+holes punched through it. The experimental Docker backend on
+`feature/oci-runtime` uses ordinary shared-kernel containers instead;
+that backend is dev-gated and must not inherit the same isolation
+language.
 
 The frame to keep in mind: **a machine or distro is not a sandbox for
 untrusted code -- it is a second login session for the same user.** Code
@@ -635,6 +639,53 @@ secrets should never ride `-e`/positional args either.
   *forwarding* (the T2 ssh-agent pattern — the secret never enters
   the guest) or file delivery into a `0600` guest path; neither has a
   `cm` affordance yet beyond `--env-file <(…)` for the delivery half.
+
+
+### T15. Experimental Docker runtime weakens isolation and share semantics
+
+The `feature/oci-runtime` Docker backend is an explicit `--dev`
+experiment, not a supported backend. Its containers share the Docker
+VM/host kernel rather than running one lightweight VM per distro.
+Users should treat those containers as able to perform the same kinds
+of actions as the invoking host user over resources explicitly shared
+with them; the backend never claims a strong host-isolation boundary.
+
+A local Docker Desktop for macOS probe found that the file-sharing
+layer enforced `uchg` through a bind mount: write, chmod, unlink,
+rename, and directory-entry operations against locked files and
+directories returned EPERM, while unlocked control operations
+succeeded. That preserves the journal model's footgun mitigation on
+this host configuration, but it is neither a portable Docker guarantee
+nor a security boundary. It can vary with the Docker/Desktop
+file-sharing implementation, and Linux-native Docker has no equivalent
+macOS flag enforcement.
+
+- **Accepted because:** the backend exists to learn which distro
+  semantics are portable before the design is considered for merge. It
+  is reachable only through `CONTAINER_DISTRO_RUNTIME=docker` together
+  with the per-invocation `--dev` flag.
+- **Mitigations that exist:** trusted journal state remains
+  `uchg`-locked where the host filesystem supports it. The backend
+  warns when a read-write bind mount overlaps
+  `~/Library/Application Support/container-distro`, framing the lock
+  as best-effort footgun protection rather than a trust boundary. SSH
+  agent forwarding is unsupported until its exact Docker/Desktop
+  semantics are modeled; export and rename fail closed because their
+  state migration is not implemented yet.
+- **Residuals:** ordinary rw shares keep T1's host-access meaning but
+  with different filesystem behavior (case sensitivity, metadata,
+  locking, performance, and socket/device handling). A container can
+  mutate any shared host file not otherwise protected; `uchg` does not
+  protect unlocked files and is not evidence that the container is
+  otherwise confined. Docker's writable-layer/commit persistence can
+  accumulate image layers and is not yet the optimized lifecycle model.
+  Docker Desktop's Linux VM is itself part of the boundary, so
+  semantics differ from both Linux-native Docker and Apple's
+  per-container VMs.
+- **Re-evaluate if:** the backend leaves dev-only status. Before then
+  it needs SSH-agent semantics, image-layer cleanup, export/rename
+  support, and a clear statement of the weaker isolation in
+  user-facing docs.
 
 ## Restricted distros
 

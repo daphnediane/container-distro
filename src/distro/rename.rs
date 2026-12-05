@@ -40,7 +40,13 @@ use std::path::PathBuf;
 /// A same-named *machine* is refused unless `force` — `cm` would
 /// resolve `new` to the distro, silently shadowing it.
 pub fn rename(old: &str, new: &str, force: bool) -> Result<()> {
-    ensure_started()?;
+    super::ensure_runtime_ready()?;
+    if !crate::runtime::runtime()?
+        .capabilities()
+        .external_mutable_rootfs
+    {
+        bail!("distro rename is not implemented yet for the selected runtime backend");
+    }
     container::warn_unverified_version();
     validate_name(new)?;
     if old == new {

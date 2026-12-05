@@ -222,4 +222,18 @@ pub trait ContainerRuntime: Sync {
 
     /// Load an OCI image-layout tar into the image store.
     fn load_image_archive(&self, archive: &std::path::Path) -> Result<()>;
+
+    /// Whether `reference` names a local image.
+    fn image_exists(&self, reference: &str) -> Result<bool> {
+        let _ = reference;
+        anyhow::bail!("{} does not support image existence checks", self.backend())
+    }
+
+    /// Commit a container's current writable rootfs state as an image.
+    /// Backends with caller-managed rootfs files do not need this; it is
+    /// the persistence primitive for ordinary OCI writable layers.
+    fn commit_container(&self, id: &str, reference: &str) -> Result<()> {
+        let _ = (id, reference);
+        anyhow::bail!("{} does not support container commits", self.backend())
+    }
 }

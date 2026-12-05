@@ -8,6 +8,7 @@
 
 use super::assets::{journal_assets_dir, write_assets};
 use super::create::create_container;
+use super::images::rootfs_snapshot_ref;
 use super::journal::{DistroLock, container_dir, journal_fs_path, with_journal_dir_unlocked};
 use super::lock::{set_locked, unlock};
 use super::machine::rootfs_override_source;
@@ -73,6 +74,15 @@ pub(super) fn materialize(name: &str, spec: &DistroSpec, _lock: &DistroLock) -> 
 /// models and ones it doesn't — is discarded with the container.
 /// Afterwards the distro is its journal alone.
 pub(super) fn dismantle(name: &str, id: &str, _lock: &DistroLock) -> Result<()> {
+    let runtime = crate::runtime::runtime()?;
+    if !runtime.capabilities().external_mutable_rootfs {
+        // Ordinary OCI engines keep mutable state in the container's
+        // writable layer. Commit that layer before removing the runtime
+        // object; the next materialize uses the snapshot as its image.
+        runtime.commit_container(id, &rootfs_snapshot_ref(name))?;
+        runtime.remove_container(id)?;
+        return Ok(());
+    }
     let dir = container_dir(id)?;
     let jfs = journal_fs_path(name)?;
     // The journal path is the disk's home once the container mounted it

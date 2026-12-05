@@ -18,7 +18,7 @@ use super::journal::{
     preserved_journal, read_journal,
 };
 use super::{distro_name, distros, find};
-use crate::container::{self, ContainerInfo, ensure_started};
+use crate::container::{self, ContainerInfo};
 use crate::distro::spec::{
     DistroOrigin, DistroSpec, HomeMount, JournalSpec, LABEL_HOME_MOUNT, LABEL_IMPORTED_FROM,
     OriginSource, ResolvedSpec, size_bytes,
@@ -387,7 +387,7 @@ fn peek(name: &str) -> Result<()> {
 }
 
 pub fn inspect(names: &[String]) -> Result<()> {
-    ensure_started()?;
+    super::ensure_runtime_ready()?;
     container::warn_unverified_version();
     for n in names {
         // A running distro inspects as-is; anything else converges to

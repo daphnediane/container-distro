@@ -13,6 +13,7 @@
 //! stays outside this interface.
 
 mod apple;
+mod docker;
 mod types;
 
 use std::env;
@@ -25,10 +26,12 @@ pub use types::{
 };
 
 use apple::AppleContainerRuntime;
+use docker::DockerCliRuntime;
 
 pub(crate) use apple::create_args as apple_create_args;
 
 static APPLE_RUNTIME: AppleContainerRuntime = AppleContainerRuntime;
+static DOCKER_RUNTIME: DockerCliRuntime = DockerCliRuntime;
 
 /// The selected runtime backend. Docker is not selectable yet; the
 /// selector exists now so backend choice is explicit and dev-gated when
@@ -48,8 +51,6 @@ fn backend() -> Result<RuntimeBackend> {
 pub fn runtime() -> Result<&'static dyn ContainerRuntime> {
     match backend()? {
         RuntimeBackend::AppleContainer => Ok(&APPLE_RUNTIME),
-        RuntimeBackend::DockerCli => anyhow::bail!(
-            "the Docker runtime is not implemented yet; use CONTAINER_DISTRO_RUNTIME=apple"
-        ),
+        RuntimeBackend::DockerCli => Ok(&DOCKER_RUNTIME),
     }
 }
