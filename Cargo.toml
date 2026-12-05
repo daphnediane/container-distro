@@ -32,7 +32,7 @@ default = []
 # Experimental backend: pure-Rust XPC client for apple/container.
 engine-apple-xpc = ["dep:block2"]
 # Experimental backend: Swift ContainerAPIClient bridge.
-engine-apple-swift = []
+engine-apple-swift = ["dep:swift-rs"]
 
 [dependencies]
 anyhow = "1.0"
@@ -81,3 +81,6 @@ strip = "symbols"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = { version = "0.6", optional = true }
+
+[build-dependencies]
+swift-rs = { version = "=1.0.9", optional = true, features = ["build"] }
