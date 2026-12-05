@@ -23,7 +23,7 @@ trade-offs, not commitments:
 
 | Document                  | Contents                                                                                                                                                  |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [security register]       | Threat model register: accepted trade-offs (T1-T13) with re-evaluation triggers, review findings (C1-C12), risks of planned features, pre-1.0 checklist   |
+| [security register]       | Threat model register: accepted trade-offs with re-evaluation triggers, review findings, risks of planned features, pre-1.0 checklist                      |
 | [upstream-limitations]    | Where `container`/`container machine` falls short, the workaround shipped for each, and the upstream fix that would retire it                             |
 | [lower-level-integration] | The L0-L4 integration rungs below the CLI, why the architecture stays at L0 + a CLI plugin, and what would trigger a revisit                              |
 | [container-internals]     | Every `container`/`container machine` internal we rely on -- CLI/JSON surfaces, `appRoot` layout, plugin discovery -- and what breaks if upstream changes |
@@ -32,7 +32,7 @@ trade-offs, not commitments:
 | [naming]                  | Every persistent name, label, and path -- the rename checklist and migration strategy                                                                     |
 | [release]                 | Release process -- versioning, `vX.Y.Z` tags, `release/X.Y` branches                                                                                      |
 | [packaging]               | What releases ship (.pkg, binstall tarball), options considered and rejected, signing/notarization setup                                                  |
-| [design/notes/]           | Per-item analyses for open work: configuration files, GUI apps, service-startup semantics, subprocess overhead, OCI runtime portability                                            |
+| [design/notes/]           | Per-item analyses for open work: configuration files, GUI apps, service startup, subprocess overhead, OCI runtime portability, Apple XPC experiment evidence                          |
 
 Upstream references:
 

@@ -181,6 +181,30 @@ enable them — see `.devin/rules/security.md`. Currently gated:
   (`container`, `/usr/local/bin/container`) are honored without
   `--dev` — they can't redirect anything. Ignored values warn once.
 - `CONTAINER_DISTRO_RELEASES_URL` — the release-API fixture above.
+- `CONTAINER_DISTRO_RUNTIME` — experimental runtime backend:
+  `apple` (the default), `docker`, or `apple-xpc`. Docker is a
+  multi-backend experiment; `apple-xpc` is an Apple-only direct-XPC
+  transport experiment and additionally requires rebuilding with
+  `--features runtime-apple-xpc`. Unknown or unavailable explicit values
+  fail rather than silently falling back. Ignored values warn once.
+
+  Example:
+
+  ```bash
+  CONTAINER_DISTRO_RUNTIME=apple-xpc \
+    cargo run --features runtime-apple-xpc -- --dev list
+  ```
+
+  `apple-xpc` is a hybrid: list/start/stop/delete and the narrow
+  noninteractive provisioning exec use direct XPC, while create, images,
+  inspect/copy/export, and interactive/TTY exec use the Apple CLI
+  reference implementation. It pins the API server to Apple's signed
+  release build and therefore fails closed against a self-built
+  apiserver. It currently uses synchronous XPC with no request timeout
+  or cancellation, does not reproduce upstream's pipe-copying stdio or
+  signal forwarding, and is pinned by inspection to the `container`
+  1.7.1 wire schema. Comparative evidence lives in
+  [docs/design/notes/container-engine-experiment.md](docs/design/notes/container-engine-experiment.md).
 
 ## Releases
 

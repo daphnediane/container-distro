@@ -74,21 +74,35 @@ plugin contract (directory layout, `config.toml`, MachService naming,
 XPC routes) is an implementation detail of the open source: usable, but
 re-verify on each `container` release -- see container-internals.md.
 
+L2.5 is a packaging and integration contract, not the transport used for
+individual container operations. A CLI plugin can keep the L2.5 plugin
+route while internally using L0 CLI subprocesses, L1 XPC, or a future
+library bridge for selected runtime calls. "Switching transports" is
+therefore not the same as leaving L2.5.
+
 ## Rejected rungs
 
 - **L1 -- XPC from Rust.** XPC is a plain C API and the route/key
   definitions are in the open source, but the message schema is an
   implementation detail, not a documented contract. Trading the stable
   CLI surface for an undocumented wire format is the wrong direction
-  for a compat shim whose job is being boring and dependable.
+  for a compat shim whose job is being boring and dependable. The
+  `feature/container-engine` branch prototypes this rung behind the
+  portable runtime seam as measured experiment evidence, not as a
+  reversal of this rejection; see
+  [notes/container-engine-experiment.md](notes/container-engine-experiment.md).
 - **L2 -- Swift client libraries behind a C shim.** The best next rung
-  *if one is ever needed*: `MachineAPIClient`/`ContainerAPIClient` are
-  exported products, so a small Swift dylib could expose a handful of
-  `@_cdecl` functions (list, boot, exec with fd plumbing) -- real
-  errors, no JSON scraping, no subprocess management. Costs: a
-  mixed-language build (`swift-rs`/`swift-bridge`/UniFFI; everything
-  crosses the C ABI, and Swift `async` and non-C types don't cross
-  without bridging) and a dependency that exact-pins `containerization`.
+  *if typed upstream API fidelity is ever needed*: `MachineAPIClient`/
+  `ContainerAPIClient` are exported products, so a small Swift dylib
+  could expose a handful of `@_cdecl` functions (list, boot, exec with
+  fd plumbing) -- real errors, no JSON scraping, no subprocess
+  management. Costs: a mixed-language build (`swift-rs`/`swift-bridge`/
+  UniFFI; everything crosses the C ABI, and Swift `async` and non-C
+  types don't cross without bridging), a dependency that exact-pins
+  `containerization`, and Swift runtime packaging. The first proof of
+  concept is preserved on `feature/apple-container-xpc-old`; it is not
+  carried in the active XPC rewrite because its build cost is already
+  measured and it is not needed to test runtime-seam fallback.
 - **L3 -- `containerization` directly.** "Build our own Lima": own
   kernel boot, the vminitd vsock protocol, OCI unpacking, networking,
   and lifecycle -- reimplementing everything the machine plugin does
@@ -107,15 +121,42 @@ re-verify on each `container` release -- see container-internals.md.
   a library call since exec preserves signal/window-size handling for
   free. Only worth it as a means to L2/L3, never as a goal.
 
+## Experimental migration shape: runtime-seam hybrid
+
+The active experiment no longer uses the old narrow `ContainerEngine`
+trait. The portable `ContainerRuntime` seam on main already inventories
+the distro runtime surface: lifecycle, creation, exec variants,
+inspect/copy/export, and image operations. That makes the migration
+shape more realistic:
+
+- the Apple CLI runtime is the complete reference implementation;
+- the experimental `apple-xpc` runtime implements only validated
+  operations directly;
+- unimplemented or unvalidated operations explicitly delegate to the
+  Apple CLI implementation;
+- fallback is part of the experiment contract, so measurements and bug
+  reports must distinguish direct XPC operations from fallback traffic;
+- interactive/TTY exec remains a separately modeled operation because
+  `exec()` passthrough has semantics a normal request/response API may
+  not reproduce; and
+- `container machine` and `container system` management stay outside
+  the portable runtime interface.
+
+This hybrid is a migration mechanism and experiment harness, not proof
+that direct XPC is production-safe. A non-Apple runtime such as Docker
+must implement the portable surface itself or fail unsupported
+operations clearly; it must not inherit the Apple CLI by accident.
+
 ## When we'd revisit
 
 Only if a limitation makes the current architecture impossible:
 
 1. Structured output/errors or subprocess overhead starts hurting →
-   prototype the **L2 Swift shim** (`MachineAPIClient`/
-   `ContainerAPIClient` behind `@_cdecl`), optionally loaded as a
-   `cm-swift-bridge` dylib; interactive shells keep using `exec`'d
-   `container machine run`.
+   measure the direct-XPC hybrid first; revive the **L2 Swift shim**
+   evidence only if typed upstream API fidelity or error fidelity is
+   the missing property. Interactive shells keep using `exec`'d CLI
+   passthrough until a replacement proves equivalent terminal and
+   signal behavior.
 2. Something needs a daemon -- e.g. watching guest listeners for
    WSL-style automatic port forwarding ([upstream-limitations]) → a
    `core`/`auxiliary` plugin inside Apple's signing/entitlement

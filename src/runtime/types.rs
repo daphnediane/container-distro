@@ -26,6 +26,8 @@ use crate::distro::spec::{Arch, MountSpec, PublishSpec};
 pub enum RuntimeBackend {
     /// Apple's `container` CLI.
     AppleContainer,
+    /// Experimental Apple XPC transport with CLI fallback.
+    AppleXpc,
     /// The Docker CLI against a Docker-compatible engine.
     DockerCli,
 }
@@ -36,8 +38,16 @@ impl RuntimeBackend {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::AppleContainer => "apple",
+            Self::AppleXpc => "apple-xpc",
             Self::DockerCli => "docker",
         }
+    }
+
+    /// Whether this backend ultimately uses Apple's `container` installation
+    /// and private appRoot layout, even when some operations use XPC directly.
+    #[must_use]
+    pub fn uses_apple_container(self) -> bool {
+        matches!(self, Self::AppleContainer | Self::AppleXpc)
     }
 }
 
@@ -53,8 +63,11 @@ impl FromStr for RuntimeBackend {
     fn from_str(s: &str) -> Result<Self> {
         match s {
             "apple" | "apple-container" | "container" => Ok(Self::AppleContainer),
+            "apple-xpc" | "xpc" => Ok(Self::AppleXpc),
             "docker" | "docker-cli" => Ok(Self::DockerCli),
-            _ => anyhow::bail!("unknown runtime backend `{s}` (expected `apple` or `docker`)"),
+            _ => anyhow::bail!(
+                "unknown runtime backend `{s}` (expected `apple`, `apple-xpc`, or `docker`)"
+            ),
         }
     }
 }
@@ -235,5 +248,34 @@ pub trait ContainerRuntime: Sync {
     fn commit_container(&self, id: &str, reference: &str) -> Result<()> {
         let _ = (id, reference);
         anyhow::bail!("{} does not support container commits", self.backend())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backend_names_round_trip() {
+        assert_eq!(
+            "apple".parse::<RuntimeBackend>().unwrap(),
+            RuntimeBackend::AppleContainer
+        );
+        assert_eq!(
+            "apple-xpc".parse::<RuntimeBackend>().unwrap(),
+            RuntimeBackend::AppleXpc
+        );
+        assert_eq!(
+            "docker".parse::<RuntimeBackend>().unwrap(),
+            RuntimeBackend::DockerCli
+        );
+        assert_eq!(RuntimeBackend::AppleXpc.as_str(), "apple-xpc");
+    }
+
+    #[test]
+    fn apple_xpc_uses_apple_container_internals() {
+        assert!(RuntimeBackend::AppleContainer.uses_apple_container());
+        assert!(RuntimeBackend::AppleXpc.uses_apple_container());
+        assert!(!RuntimeBackend::DockerCli.uses_apple_container());
     }
 }

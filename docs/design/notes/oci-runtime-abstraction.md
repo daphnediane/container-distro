@@ -45,6 +45,25 @@ machine startup, Podman connections, nerdctl namespaces, and containerd
 setup belong in provider-specific host/environment layers if they are
 modeled at all.
 
+## Provider transports are not separate portable engines
+
+A provider may have more than one transport. Apple `container` can be
+driven through its stable CLI or, experimentally, through the apiserver's
+private XPC protocol. Those are different transports into the same Apple
+engine and appRoot state model, not different OCI engines in the sense
+that Docker, Podman, or nerdctl would be.
+
+The `feature/container-engine` experiment therefore treats `apple-xpc`
+as an Apple provider variant: validated operations use XPC directly and
+the rest delegate to the Apple CLI reference implementation. This hybrid
+is useful evidence about migration mechanics, but it must not become the
+model for Docker-style backends. A portable engine backend has to own
+its semantic implementation rather than inherit Apple CLI behavior.
+Likewise, capability and compatibility reporting should eventually
+distinguish provider identity, transport identity, and which operations
+are direct versus fallback; the current boolean capability surface does
+not expose that distinction.
+
 ## Environment, version, and capability verification
 
 Docker's age and stable core CLI do not mean every Docker setup is

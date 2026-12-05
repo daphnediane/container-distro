@@ -687,6 +687,45 @@ macOS flag enforcement.
   support, and a clear statement of the weaker isolation in
   user-facing docs.
 
+### T16. Experimental Apple XPC runtime relies on a private wire schema
+
+The `feature/container-engine` Apple XPC backend is an explicit
+compile-time and `--dev` experiment, not a supported transport. It does
+not create a new host privilege boundary: requests still go to the same
+user-owned `container-apiserver` that the Apple CLI uses. The risk is
+implementation correctness in our own unsafe FFI, fd passing, and
+handwritten coupling to an undocumented XPC payload schema.
+
+- **Accepted because:** the backend exists to test whether a lower-level
+  Apple transport can sit behind the portable runtime seam with explicit
+  CLI fallback. It is reachable only when built with
+  `runtime-apple-xpc`, selected with
+  `CONTAINER_DISTRO_RUNTIME=apple-xpc`, and invoked with `--dev`.
+- **Mitigations that exist:** the XPC connection pins the apiserver's
+  Apple signing identity and fails closed against self-built upstreams.
+  Only list/start/stop/delete and a narrow noninteractive provisioning
+  exec use XPC directly; create, image operations, inspect/copy/export,
+  and interactive/TTY execution use the Apple CLI reference
+  implementation. Direct exec requires numeric `uid:gid`, forbids TTY
+  and interactive shapes, closes stdin, and falls back rather than
+  approximating env-file or bare-key environment semantics. Wire-schema
+  conversion is fixture-tested, and the Apple appRoot version warning
+  treats this backend as an Apple consumer.
+- **Residuals:** the schema is upstream's implementation detail and can
+  drift silently. XPC calls are synchronous with no request timeout or
+  cancellation. Direct exec passes host stdout/stderr descriptors but
+  does not reproduce upstream pipe relaying or signal forwarding. Errors
+  are flattened into strings, so a schema or transport failure may be
+  hard to distinguish from a guest failure. The signing pin verifies the
+  service identity, not the semantic correctness of the private protocol
+  or our handwritten unsafe ownership code.
+- **Re-evaluate if:** the experiment expands beyond its current narrow
+  operation set or is considered for non-dev use. That requires
+  operation-shaped compatibility validation, timeout/cancellation
+  design, structured error categories, broader schema verification, and
+  a fresh comparison against the typed Swift client evidence preserved
+  on `feature/apple-container-xpc-old`.
+
 ## Restricted distros
 
 The user-facing description of `--restricted` -- what it sets and what

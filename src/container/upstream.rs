@@ -121,7 +121,7 @@ pub fn warn_unverified_version() {
     ONCE.call_once(|| {
         if crate::runtime::runtime()
             .ok()
-            .is_none_or(|r| r.backend() != crate::runtime::RuntimeBackend::AppleContainer)
+            .is_none_or(|r| !r.backend().uses_apple_container())
         {
             return;
         }

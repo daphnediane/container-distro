@@ -13,6 +13,8 @@
 //! stays outside this interface.
 
 mod apple;
+#[cfg(feature = "runtime-apple-xpc")]
+mod apple_xpc;
 mod docker;
 mod types;
 
@@ -26,16 +28,40 @@ pub use types::{
 };
 
 use apple::AppleContainerRuntime;
+#[cfg(feature = "runtime-apple-xpc")]
+use apple_xpc::AppleXpcRuntime;
 use docker::DockerCliRuntime;
 
 pub(crate) use apple::create_args as apple_create_args;
 
 static APPLE_RUNTIME: AppleContainerRuntime = AppleContainerRuntime;
+#[cfg(feature = "runtime-apple-xpc")]
+static APPLE_XPC_RUNTIME: AppleXpcRuntime = AppleXpcRuntime;
 static DOCKER_RUNTIME: DockerCliRuntime = DockerCliRuntime;
 
-/// The selected runtime backend. Docker is not selectable yet; the
-/// selector exists now so backend choice is explicit and dev-gated when
-/// the experimental implementation lands.
+#[cfg(feature = "runtime-apple-xpc")]
+fn apple_xpc_runtime() -> Result<&'static dyn ContainerRuntime> {
+    use std::sync::Once;
+
+    static ANNOUNCE: Once = Once::new();
+    ANNOUNCE.call_once(|| {
+        eprintln!(
+            "container-distro: using experimental Apple XPC runtime (CLI fallback for unconverted operations)"
+        );
+    });
+    Ok(&APPLE_XPC_RUNTIME)
+}
+
+#[cfg(not(feature = "runtime-apple-xpc"))]
+fn apple_xpc_runtime() -> Result<&'static dyn ContainerRuntime> {
+    anyhow::bail!(
+        "CONTAINER_DISTRO_RUNTIME=apple-xpc requires rebuilding with `--features runtime-apple-xpc`"
+    )
+}
+
+/// The selected runtime backend. Non-default backends are experimental
+/// and require the per-invocation `--dev` flag; Apple XPC additionally
+/// requires its compile-time feature.
 fn backend() -> Result<RuntimeBackend> {
     let Ok(value) = env::var("CONTAINER_DISTRO_RUNTIME") else {
         return Ok(RuntimeBackend::AppleContainer);
@@ -51,6 +77,7 @@ fn backend() -> Result<RuntimeBackend> {
 pub fn runtime() -> Result<&'static dyn ContainerRuntime> {
     match backend()? {
         RuntimeBackend::AppleContainer => Ok(&APPLE_RUNTIME),
+        RuntimeBackend::AppleXpc => apple_xpc_runtime(),
         RuntimeBackend::DockerCli => Ok(&DOCKER_RUNTIME),
     }
 }

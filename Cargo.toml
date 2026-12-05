@@ -71,3 +71,11 @@ bin-dir = "{ name }-{ target }-v{ version }/{ bin }{ binary-ext }"
 lto = true
 codegen-units = 1
 strip = "symbols"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = { version = "0.6.2", optional = true }
+
+[features]
+default = []
+# Experimental backend: pure-Rust XPC transport for Apple `container`.
+runtime-apple-xpc = ["dep:block2"]

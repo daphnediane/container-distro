@@ -10,6 +10,15 @@ docs/design/release.md.
 
 ## 0.11.0-dev
 
+### Added
+
+- **Experimental Apple XPC runtime transport behind `--dev`** — builds
+  with `--features runtime-apple-xpc` can select
+  `CONTAINER_DISTRO_RUNTIME=apple-xpc` to test direct XPC for distro
+  list/start/stop/delete and first-boot provisioning. The Apple `container`
+  CLI remains the default and only supported backend, and unconverted
+  operations use it as an explicit fallback.
+
 ## 0.10.0 -- 2026-12-03
 
 ### Highlights
