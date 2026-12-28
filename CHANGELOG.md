@@ -8,7 +8,56 @@ entries directly. At release time the `-dev` heading is renamed to
 `## X.Y.Z -- YYYY-MM-DD` and audited against the commit log -- see
 docs/design/release.md.
 
-## 2.0.0-dev
+## 1.1.0 -- 2026-12-28
+
+### Highlights
+
+- **Verified against `container` 1.8.x**, with the install offer pinned
+  to the signed 1.8.0 installer. The 1.8.0 upstream release also fixes
+  host-side EXT4 parser vulnerabilities that matter to distro/machine
+  export, including possible memory disclosure from the exporting
+  process; older verified minors remain layout-compatible, but 1.8.0 is
+  the recommended minimum for exporting untrusted root filesystems.
+
+### Changed
+
+- **`container` 1.8.x is verified**: the appRoot internals we depend on
+  are unchanged in 1.8.0 (containerization 0.60.1), so the "has not
+  been verified" warning no longer fires on it and the interactive
+  install offer now pins the signed **1.8.0** installer. Verified
+  against the running daemon: `system status` JSON, the sparse
+  `rootfs.ext4` first-start lifecycle, `runtime-configuration.json`'s
+  `rootFsOverride`, the machine plugin-state layout and `machine
+  inspect` fields, `exec -w` directory creation, argv re-evaluation
+  behavior, the privilege sentinel flags, and plugin argv[1] discovery.
+  `container export` now refuses an existing output directory upstream
+  and replaces output files by rename; the local output preflight stays
+  as defense in depth on older verified releases. `--no-boot` machines
+  now boot correctly, but `container export` still ignores
+  `rootFsOverride`, so the scratch-container export workaround stays
+  (#15). Periodic root filesystem trimming in 1.8.0 affects disk-space
+  reclamation, not distro lifecycle semantics.
+- **Distro and machine export warn on pre-1.8.0 `container` daemons** —
+  those releases can expose host memory when exporting a malicious
+  rootfs (fixed upstream in 1.8.0). Export still runs because the
+  rootfs may be trusted, but upgrading `container` is the remediation.
+- **The 1.8.0 runtime-plugin delete cleanup hook is documented as a
+  future integration consideration** — it belongs to runtime plugins,
+  not CLI plugins like `container-distro`, and is best-effort rather
+  than a reliable lifecycle notification. This release does not use it;
+  `docs/design/lower-level-integration.md` records when owning a distro
+  runtime plugin would be worth revisiting.
+- **The built-in distro catalog tracks Microsoft's current WSL
+  catalog** — Kali Linux moves from the 2026.2 to the 2026.3 rootfs
+  downloads and hashes.
+
+### Dependencies
+
+- **Dependabot maintenance batch** — no corresponding API change in
+  this crate: `libc` 0.2.191 -> 0.2.192, `plist` 1.10.5 -> 1.11.0,
+  `serde` 1.0.229 -> 1.0.230, `serde_json` 1.0.154 -> 1.0.157,
+  `tar` 0.4.46 -> 0.4.47, and `zeroize` 1.9.1 -> 1.9.2.
+  `THIRD-PARTY-NOTICES.yaml` is refreshed for the new versions.
 
 ## 1.0.0 -- 2026-12-05
 

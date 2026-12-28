@@ -485,7 +485,10 @@ effective `--automount` mode set the home default (with a warning).
 `--export` briefly stops a running machine while its filesystem is
 snapshotted, then restarts it -- `container export` can't read a
 machine's rootfs directly, so `cm` exports a clone (see
-[export-import]).
+[export-import]). Export makes the host parse guest-controlled ext4
+metadata; use `container` 1.8.0 or later before exporting untrusted or
+compromised distros or machines (older daemons draw a warning because
+their parser vulnerabilities are fixed upstream in 1.8.0).
 
 `--import` registers the tar as a distro (`container distro import`) --
 or as a machine with `--machine`. `LOC` is WSL's

@@ -443,7 +443,11 @@ while anything exists to enter.
 ### `export NAME [-o FILE]`
 
 Write the distro's root filesystem as a tar (stdout by default). Fails
-on never-booted distros -- there is no `rootfs.ext4` yet.
+on never-booted distros -- there is no `rootfs.ext4` yet. Export makes
+the host parse guest-controlled ext4 metadata; use `container` 1.8.0 or
+later before exporting untrusted or compromised distros (older daemons
+draw a warning because their parser vulnerabilities are fixed upstream
+in 1.8.0).
 
 ### `import NAME FILE [OPTIONS]`
 

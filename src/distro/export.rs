@@ -17,8 +17,9 @@ use anyhow::{Context, Result, bail};
 use std::fs;
 use std::path::Path;
 
-/// `container export` deletes an existing output directory
-/// (apple/container#2325) — refuse before it can.
+/// Refuse an existing output directory before `container export` runs.
+/// Upstream refused it too as of `container` 1.8.0; keeping the local
+/// check gives the same failure on older verified releases.
 pub(super) fn check_export_output(o: &Path) -> Result<()> {
     if o.is_dir() {
         bail!("export output `{}` is an existing directory", o.display());
@@ -36,6 +37,7 @@ pub(super) fn check_export_output(o: &Path) -> Result<()> {
 pub fn export(name: &str, output: Option<&Path>) -> Result<()> {
     super::ensure_runtime_ready()?;
     container::warn_unverified_version();
+    container::warn_export_security();
     ensure_journal(name)?;
     if !crate::runtime::runtime()?
         .capabilities()

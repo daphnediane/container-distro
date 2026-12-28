@@ -4,6 +4,8 @@
  * See LICENSE file for full license text
  */
 
+// cspell:ignore GHSA-pqjf-4j8f-r7vr
+
 //! What we know about Apple's `container` release stream: the version
 //! the install offer pins, the minors whose appRoot internals we have
 //! verified, and the installed daemon's own version. The pin, the SHA,
@@ -20,21 +22,31 @@ use crate::util::version::cmp_version;
 /// verified, so bump it together with `VERIFIED_CONTAINER_MINOR` (and
 /// `PKG_SHA256`) once the new release's layout checks out —
 /// docs/design/container-internals.md "version gating".
-pub const PINNED_CONTAINER_VERSION: &str = "1.7.1";
+pub const PINNED_CONTAINER_VERSION: &str = "1.8.0";
 
 /// SHA-256 of `container-<PINNED_CONTAINER_VERSION>-installer-signed.pkg`
 /// — the `digest` GitHub reports for the release asset. Pinned so the
 /// download can't be swapped en route; bump together with
 /// `PINNED_CONTAINER_VERSION` (docs/design/container-internals.md).
 pub(crate) const PKG_SHA256: &str =
-    "b6739caf3d47ca53a78f1a7edf32521420a75c7941838c3cefa75f30b80f5a97";
+    "bfa054108ad09e93d338d5a1c3e78eb36b7520893e38650aad47ffefa984fe45";
 
 /// `container` `major.minor` versions whose internal storage layout we
 /// have verified: `containers/<id>/rootfs.ext4`,
 /// `containers/<id>/runtime-configuration.json` and its
 /// `options.rootFsOverride`. Extended as new `container` minors are
 /// verified — a release-checklist step (docs/design/release.md).
-pub const VERIFIED_CONTAINER_MINOR: &[&str] = &["1.5", "1.6", "1.7"];
+pub const VERIFIED_CONTAINER_MINOR: &[&str] = &["1.5", "1.6", "1.7", "1.8"];
+
+/// The `container` release fixing the public EXT4 export-parser
+/// vulnerabilities, including host memory disclosure through
+/// `container export` (apple/container GHSA-pqjf-4j8f-r7vr).
+const EXPORT_SECURITY_FIX_VERSION: &str = "1.8.0";
+
+/// Whether `version` includes the EXT4 export-parser security fixes.
+fn export_security_fixed(version: &str) -> bool {
+    cmp_version(version, EXPORT_SECURITY_FIX_VERSION) != Ordering::Less
+}
 
 /// `container system status --format json`, or `None` when the daemon
 /// isn't answering.
@@ -112,6 +124,24 @@ pub fn note_behind_pin() {
     }
 }
 
+/// Warn (once per process) when `container export` would parse a
+/// guest-controlled ext4 with a pre-1.8.0 daemon. Exporting remains
+/// allowed — the rootfs may be trusted — but the memory-disclosure fix
+/// makes 1.8.0 the version to upgrade to before exporting untrusted
+/// distros or machines.
+pub fn warn_export_security() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        if let Some(v) = container_version()
+            && !export_security_fixed(&v)
+        {
+            eprintln!(
+                "warning: `container` {v} can expose host memory when exporting a malicious rootfs (fixed in {EXPORT_SECURITY_FIX_VERSION}) — upgrade `container`"
+            );
+        }
+    });
+}
+
 /// Warn (once per process) when the `container` daemon is not a version
 /// whose appRoot internals we have verified. Code paths that read or
 /// write `appRoot` contents directly should call this first — the layout
@@ -140,6 +170,14 @@ pub fn warn_unverified_version() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn export_security_version_gate() {
+        assert!(!export_security_fixed("1.7.1"));
+        assert!(export_security_fixed("1.8.0"));
+        assert!(export_security_fixed("1.8.1"));
+        assert!(export_security_fixed("1.9.0"));
+    }
 
     #[test]
     fn parses_cli_version() {

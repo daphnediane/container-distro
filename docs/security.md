@@ -72,6 +72,12 @@ guest as roughly equivalent to code run on the host as you.
   image is trusting it. Catalog `.wsl` downloads are SHA-256-verified
   before import, but that proves the file is the catalog's, not that
   its contents are safe.
+- **Export parses guest-controlled filesystem metadata on the host.**
+  `container` 1.8.0 fixes upstream EXT4 parser vulnerabilities,
+  including possible memory disclosure from the exporting process, so
+  treat it as the minimum before exporting an untrusted or compromised
+  distro. `cm`/`container-distro` warn when export runs against an
+  older daemon, but the warning is not protection.
 
 ## Scoping down
 
@@ -148,7 +154,7 @@ What remains trusted: the VM boundary (the real containment), the
 
 ## Deeper reading
 
-The full security analysis -- each accepted trade-off (T1–T14) with its
+The full security analysis -- each accepted trade-off (T1–T16) with its
 rationale and re-evaluation triggers, the review findings list
 (C1–C13), and the risks that planned features would add -- is in
 [design/security.md](design/security.md). Reporting: see

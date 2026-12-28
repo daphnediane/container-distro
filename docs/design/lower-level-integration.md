@@ -74,6 +74,41 @@ plugin contract (directory layout, `config.toml`, MachService naming,
 XPC routes) is an implementation detail of the open source: usable, but
 re-verify on each `container` release -- see container-internals.md.
 
+### Runtime plugins and the delete cleanup hook
+
+`container` 1.8.0 added a delete cleanup hook for **runtime** plugins
+([apple/container#2455]): when the API server deletes or reaps a
+container bundle, it invokes the container runtime plugin as
+`<runtime-plugin> cleanup --root <bundle> --uuid <id>` so that plugin
+can release resources it keeps outside the bundle. This is not a
+general container lifecycle notification and it does not call CLI
+plugins. Distros use Apple's `container-runtime-linux`, whose cleanup
+implementation is a no-op because ordinary Linux container state lives
+in the bundle.
+
+Owning a distro runtime plugin could theoretically use that hook to
+reconcile or preserve a distro rootfs when someone deletes the runtime
+container directly. That is not worth doing today:
+
+- the hook is best-effort, not authoritative -- failure is logged, the
+  delete still proceeds, and a slow hook is killed;
+- a runtime plugin means implementing or proxying the per-container
+  runtime XPC service surface, not merely registering a small callback;
+- it would put new long-lived, privileged host-side code in the trust
+  boundary for a narrow recovery improvement;
+- the journal/converge design already handles external stops and most
+  external deletes without it. The remaining sharp edge is deleting a
+  first-boot or never-properly-stopped distro while its disk still
+  lives at the conventional `containers/<id>/rootfs.ext4` path.
+
+Revisit if upstream turns this into a general lifecycle/ownership hook,
+if the runtime plugin contract becomes a documented stable interface,
+if we already need a daemon/runtime plugin for another reason (for
+example listener-watching port forwarding), or if external-deletion
+data loss proves more important in practice than the current journal
+recovery model suggests. Even then the cleanup hook would be defense
+in depth; the journal remains the source of truth.
+
 ## Rejected rungs
 
 - **L1 -- XPC from Rust.** XPC is a plain C API and the route/key
@@ -124,6 +159,7 @@ Only if a limitation makes the current architecture impossible:
    what we need → evaluate **L3**, accepting the signing and
    maintenance burden.
 
+[apple/container#2455]: https://github.com/apple/container/pull/2455
 [Containerization]: https://github.com/apple/containerization
 [container-machine.md]: https://github.com/apple/container/blob/main/docs/container-machine.md
 [technical-overview.md]: https://github.com/apple/container/blob/main/docs/technical-overview.md

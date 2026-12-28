@@ -4,15 +4,16 @@
 - **Milestone:** none (future -- upstream-dependent)
 
 Once `container export` honors a machine's rootfs mount source, drop
-the scratch-container workaround; once a `--no-boot` machine can be
-booted by `machine run`, use it and drop the create-boot probe. Both
-bugs still need filing upstream.
+the scratch-container workaround. The `--no-boot` half is fixed in
+current verified releases, but the create-boot probe stays while 1.5.x
+remains supported. The export bug still needs filing upstream.
 
-Retested on `container` 1.6.1 (0.9.1 version-gating pass): export
+Retested on `container` 1.8.0 (the 1.1.0 version-gating pass): export
 still reads `containers/<id>/rootfs.ext4` literally and fails on an
-overridden rootfs — workaround stays. `machine run` does boot a
-`--no-boot` machine there, so that half of the precondition is met;
-the export half still blocks the change.
+overridden rootfs, so the scratch-container workaround stays. `machine
+run` boots a `--no-boot` machine there, but the import side keeps its
+plain-create path while 1.5.x remains in the verified compatibility
+range.
 
 See [export-import].
 

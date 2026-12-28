@@ -23,7 +23,7 @@ trade-offs, not commitments:
 
 | Document                  | Contents                                                                                                                                                  |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [security register]       | Threat model register: accepted trade-offs (T1-T15) with re-evaluation triggers, review findings (C1-C13), risks of planned features, pre-1.0 checklist   |
+| [security register]       | Threat model register: accepted trade-offs (T1-T16) with re-evaluation triggers, review findings (C1-C13), risks of planned features, pre-1.0 checklist   |
 | [upstream-limitations]    | Where `container`/`container machine` falls short, the workaround shipped for each, and the upstream fix that would retire it                             |
 | [lower-level-integration] | The L0-L4 integration rungs below the CLI, why the architecture stays at L0 + a CLI plugin, and what would trigger a revisit                              |
 | [container-internals]     | Every `container`/`container machine` internal we rely on -- CLI/JSON surfaces, `appRoot` layout, plugin discovery -- and what breaks if upstream changes |

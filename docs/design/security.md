@@ -1,6 +1,6 @@
 # Security model and analysis
 
-<!-- cspell:ignore UPBK2H6LZM -->
+<!-- cspell:ignore UPBK2H6LZM GHSA-pqjf-4j8f-r7vr GHSA-qc5q-w8wf-cxr2 -->
 
 Written pre-1.0 (2026-10-03) as a checkpoint: what
 `cm`/`container-distro` trusts, which trade-offs are deliberate, and
@@ -559,7 +559,11 @@ run --root` or `container cp`, which that user already has.
   runtime-helper code requirement container-distro passes as
   `--peer-requirement` (`identifier
   com.apple.container.container-runtime-linux`, Apple anchor, team
-  `UPBK2H6LZM`). Which *container* answered is proven by a **mutual
+  `UPBK2H6LZM`). `container` 1.8.0 also fixes the upstream bug that
+  ignored requested permissions on these host sockets
+  ([GHSA-qc5q-w8wf-cxr2]); any shipping integration should treat 1.8.0
+  as its minimum rather than depending on older permission behavior.
+  Which *container* answered is proven by a **mutual
   HMAC-SHA256 handshake** over a fresh per-launch 32-byte token: the
   server proves it was launched by us in that container; the client
   proves it to the server.
@@ -759,6 +763,35 @@ macOS flag enforcement.
   support, and a clear statement of the weaker isolation in
   user-facing docs.
 
+### T16. Export parses guest-controlled ext4 on the host
+
+Distro and machine export clone the distro's mutable ext4 and then ask
+`container export` to parse that filesystem in Apple's host-side API
+service. Guest root can write ext4 metadata while the distro runs, so
+the export parser is host attack surface even though parsing does not
+by itself grant host execution.
+
+- **Accepted because:** mutable-rootfs persistence is the core distro
+  model and export has to read that filesystem; the parser belongs to
+  Apple `container` rather than this project.
+- **Mitigations that exist:** `container` 1.8.0 fixes the public EXT4
+  reader vulnerabilities, including short-read handling that could put
+  API-service process memory in an export archive
+  ([GHSA-pqjf-4j8f-r7vr]). The install offer now pins 1.8.0, and
+  distro/machine export warn once when the running daemon is older.
+  Treat 1.8.0 as the minimum for exporting an untrusted or compromised
+  distro. Exporting on older verified minors remains allowed because
+  the rootfs may be trusted and layout compatibility is separate from
+  security currency.
+- **Residuals:** the warning is not a boundary — it cannot tell whether
+  a rootfs is malicious, and a fixed ext4 parser is still complex
+  host-side code consuming guest-controlled input. For a hostile
+  rootfs, prefer extracting only known-needed data over producing a
+  whole-filesystem archive.
+- **Re-evaluate if:** upstream provides a privilege-separated or
+  otherwise stronger export parser, or export of untrusted rootfses
+  becomes a first-class feature.
+
 ## Restricted distros
 
 The user-facing description of `--restricted` -- what it sets and what
@@ -796,7 +829,10 @@ Resolutions:
   `container` prefers `/usr/local/bin/container`.
 - **C3:** charset checks in `create-user.sh` and `host_user()`.
 - **C4:** `validate_name`/`validate_user` on all passthru args.
-- **C5:** existing dirs rejected in `distro::export`.
+- **C5:** existing dirs rejected in `distro::export`. Upstream added
+  the same refusal plus rename-based replacement in `container` 1.8.0;
+  the local guard stays as defense-in-depth for older verified
+  releases.
 - **C6:** resolution-time warning, both backends annotated in
   listings/info; same-name pairs refused on `create`/`import`/
   `catalog install`/`migrate`/`rename` and `cm
@@ -886,8 +922,9 @@ Each open gap adds attack surface; flagging the traps up front.
    ([#19]): ad-hoc install paths default to `--home-mount none`; the
    catalog path keeps `rw`
 9. Adopt the machine model's anti-persistence defenses for distros --
-   **done**: stopped distros are journal + disk under `plugin-state/
-   container-distro/`, materialized fresh at every start ([#18])
+   **done**: stopped distros are journal + disk under
+   `~/Library/Application Support/container-distro/distros/`,
+   materialized fresh at every start ([#18])
 10. Integrity-check distro-visible state at `boot`/`start` -- **done**:
     `start` diffs a running container's reconstructed spec against the
     journal and warns per-field ([#20])
@@ -906,6 +943,8 @@ Each open gap adds attack surface; flagging the traps up front.
 [#49]: https://github.com/daphnediane/container-distro/issues/49
 [#68]: https://github.com/daphnediane/container-distro/issues/68
 [#69]: https://github.com/daphnediane/container-distro/issues/69
+[GHSA-pqjf-4j8f-r7vr]: https://github.com/apple/container/security/advisories/GHSA-pqjf-4j8f-r7vr
+[GHSA-qc5q-w8wf-cxr2]: https://github.com/apple/containerization/security/advisories/GHSA-qc5q-w8wf-cxr2
 [apple/container#2325]: https://github.com/apple/container/issues/2325
 [configuration-files]: notes/configuration-files.md
 [gui-apps]: notes/gui-apps.md

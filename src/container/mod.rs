@@ -86,7 +86,8 @@ pub fn container_cmd() -> Command {
 // and the daemon's own version live in `upstream` — re-exported here so
 // the `container::` paths callers already use stay stable.
 pub(crate) use upstream::{
-    PINNED_CONTAINER_VERSION, app_root, system_running, warn_unverified_version,
+    PINNED_CONTAINER_VERSION, app_root, system_running, warn_export_security,
+    warn_unverified_version,
 };
 
 /// `name` looked up on `PATH` — the first match that is a file.

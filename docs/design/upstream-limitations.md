@@ -61,8 +61,9 @@ created -- never a machine's backing container.
 "machine export", "rootfs.ext4", "snapshot disk"). Related but not the
 same: [apple/container#1400] (export of running containers, closed),
 [apple/container#1265] (export should write a tar, closed),
-[apple/container#2325] (`export -o` deletes an existing directory,
-open -- already worked around in `distro::export`).
+[apple/container#2325] (`export -o` deleted an existing directory,
+fixed in 1.8.0 by [apple/container#2589] -- the local guard remains for
+older verified releases).
 
 ### Workaround shipped: scratch regular container
 
@@ -99,16 +100,17 @@ backing container is the whole implementation.
 
 ## `machine create` / `machine run` boot races
 
-**Status:** worked around and shipped; upstream bugs still worth filing
-([#15]).
+**Status:** worked around and shipped; the export half is still worth
+filing upstream ([#15]).
 
-Two quirks the import path works around:
+Two quirks shaped the import path:
 
-- **`machine create --no-boot` is effectively unbootable** -- a
-  `machine run` on a never-booted machine races the boot and every
-  attempt failed in testing (1.5.0). `cm --import` therefore uses plain
-  `machine create`, whose internal boot absorbs the first-boot
-  provisioning reboot, rather than `--no-boot`.
+- **`machine create --no-boot` was effectively unbootable** in 1.5.0 --
+  a `machine run` on a never-booted machine raced the boot and every
+  attempt failed. Later releases boot it correctly (verified again on
+  1.8.0). `cm --import` still uses plain `machine create` while 1.5.x
+  remains verified, since its internal boot absorbs the first-boot
+  provisioning reboot there.
 - **The first `machine run` after `machine create` can still lose the
   settle race** -- the import boot probe retries with a pause before
   warning (the machine is left created, not deleted).
@@ -326,6 +328,7 @@ investigated in [#43].
 [apple/container#2278]: https://github.com/apple/container/issues/2278
 [apple/container#2299]: https://github.com/apple/container/issues/2299
 [apple/container#2325]: https://github.com/apple/container/issues/2325
+[apple/container#2589]: https://github.com/apple/container/pull/2589
 [apple/container#949]: https://github.com/apple/container/issues/949
 [configuration-files]: notes/configuration-files.md
 [lower-level-integration]: lower-level-integration.md#rung-by-rung-how-low-can-cm-go

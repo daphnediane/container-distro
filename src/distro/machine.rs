@@ -104,6 +104,7 @@ pub fn export_machine(machine: &str, output: Option<&Path>) -> Result<()> {
     ensure_started()?;
     // Reads and writes the daemon's containers/ directory internals.
     container::warn_unverified_version();
+    container::warn_export_security();
     let detail = container::inspect_machine(machine)?;
     if let Some(o) = output {
         check_export_output(o)?;

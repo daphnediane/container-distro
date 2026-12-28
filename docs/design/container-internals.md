@@ -6,8 +6,8 @@ read -- and one writes -- state that is *not* a public interface. This
 document inventories every assumption we make about `container` and
 `container machine` internals: what we rely on, where the code relies on
 it, and what breaks when upstream changes it. Verified against
-`container` 1.5.x, 1.6.x, and 1.7.x (containerization 0.54.0); see
-[Version gating].
+`container` 1.5.x through 1.8.x (1.8.0 uses containerization 0.60.1);
+see [Version gating].
 
 Risk tiers used below:
 
@@ -101,10 +101,12 @@ missing ones fall back to defaults.
   once during provisioning — e.g. alpine's inittab pointing at a
   missing openrc);
   a retry once the VM settles succeeds -- worth retrying in boot paths.
-  Worse: a machine created `--no-boot` appears unbootable via
-  `machine run` — every run races the boot and failed in testing
-  (1.5.0). `cm --import` therefore uses plain `machine create`, whose
-  internal boot absorbs the first-boot reboot.
+  A machine created `--no-boot` was effectively unbootable via
+  `machine run` in 1.5.0 — every run raced the boot. Later verified
+  releases boot it correctly (rechecked on 1.8.0), but `cm --import`
+  still uses plain `machine create` while 1.5.x remains in the verified
+  compatibility range; the internal boot absorbs the first-boot reboot
+  there.
 - **A machine's backing container only exists after first boot** --
   `machine create` writes the plugin-state dir (including a materialized
   `rootfs.ext4`) but `machine inspect` reports no `containerId` until
@@ -142,11 +144,11 @@ missing ones fall back to defaults.
 - `container delete` removes the container's whole data directory --
   including `rootfs.ext4` -- which is why a distro's disk lives in its
   journal and stop folds it back before the container is deleted.
-- `container export` **deletes an existing output directory** (upstream
-  [apple/container#2325]) -- `check_export_output` refuses directories
-  first. Fixed on `main` by [apple/container#2589] *after* the 1.7.1
-  tag, so the bug is still live in 1.7.1; keep the guard until the next
-  release ships.
+- `container export` **refuses an existing output directory** as of
+  1.8.0 ([apple/container#2589], fixing [apple/container#2325]) and
+  replaces an existing output file by rename rather than deleting it
+  first. `check_export_output` still refuses directories first so the
+  failure is the same on older verified releases.
 - `export` snapshots `containers/<id>/rootfs.ext4` literally, ignoring
   any configured rootfs mount -- so it fails on machines and on
   never-booted containers. `distro export` works around this the same
@@ -326,10 +328,9 @@ process on stderr when `server.version` isn't a verified release.
 9. `container export` semantics around `rootFsOverride` and existing
    output dirs.
 10. Then bump `VERIFIED_CONTAINER_MINOR` *and* the install-offer pin:
-    `PINNED_CONTAINER_VERSION` in `src/container/mod.rs` and `PKG_SHA256`
-    (the signed installer's `digest` on the GitHub release) in
-    `src/container/install.rs` — the offer only ever installs a release whose
-    internals we have verified.
+    `PINNED_CONTAINER_VERSION` and `PKG_SHA256` (the signed installer's
+    `digest` on the GitHub release) in `src/container/upstream.rs` — the
+    offer only ever installs a release whose internals we have verified.
 
 ## Related documents
 
